@@ -10,6 +10,7 @@ export function toRecord(p) {
     lat: p.lat,
     lng: p.lng,
     accuracy_m: p.accuracy_m,
+    source: p.source || 'gps',
     altitude_m: p.altitude_m ?? null,
     captured_at: p.captured_at,
     team_id: p.team_id,

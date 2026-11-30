@@ -490,7 +490,7 @@ body.app-capture { --toast-offset: 84px; background: radial-gradient(120% 60% at
   align-items: center;
   justify-content: center;
   gap: 2px;
-  width: 76px;
+  width: 64px;
   border-radius: 20px;
   border: 1px solid var(--line);
   background: var(--surface);
@@ -508,6 +508,63 @@ body.app-capture { --toast-offset: 84px; background: radial-gradient(120% 60% at
 .sync-chip.sending .i { animation: rise 900ms var(--ease-in-out) infinite; }
 .sync-chip.offline { color: var(--muted); }
 #sync-msg { text-align: center; font-size: 0.82rem; min-height: 1.2em; margin: 2px 0 0; }
+
+/* Botão Mapa na barra inferior */
+.map-chip { color: var(--ink-2); }
+.map-chip span { font-size: 0.72rem; }
+
+/* Seletor de ponto pelo mapa */
+.map-picker {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.map-picker[open] { animation: picker-in 380ms var(--ease-out); }
+#pick-map { position: absolute; inset: 0; }
+.pick-pin { position: absolute; left: 50%; top: 50%; width: 40px; height: 52px; margin: -52px 0 0 -20px; z-index: 500; pointer-events: none; }
+.pick-pin svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.35)); transition: transform 220ms var(--ease-spring); transform-origin: 50% 100%; }
+.pick-shadow { position: absolute; left: 50%; bottom: -4px; width: 14px; height: 6px; margin-left: -7px; border-radius: 50%; background: rgb(0 0 0 / 0.35); transition: transform 220ms var(--ease-out), opacity 220ms; }
+.map-picker.moving .pick-pin svg { transform: translateY(-12px) scale(1.05); transition-timing-function: var(--ease-out); }
+.map-picker.moving .pick-shadow { transform: scale(1.6); opacity: 0.45; }
+.pick-top {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: 12px;
+  right: 60px;
+  z-index: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pick-top .icon-btn, .pick-locate { background: var(--surface); box-shadow: var(--shadow-2); border-color: transparent; }
+.pick-hint { background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(8px); padding: 8px 12px; border-radius: 12px; font-size: 0.84rem; font-weight: 650; box-shadow: var(--shadow-2); }
+.pick-locate { position: absolute; right: 12px; bottom: calc(230px + env(safe-area-inset-bottom)); z-index: 600; width: 46px; height: 46px; color: var(--info); }
+.pick-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 600;
+  background: var(--surface);
+  border-radius: 26px 26px 0 0;
+  box-shadow: var(--shadow-3);
+  padding: 16px 18px max(16px, env(safe-area-inset-bottom));
+  animation: sheet-up 460ms var(--ease-spring);
+}
+.pick-coord { font-size: 1.35rem; font-weight: 800; margin: 2px 0; }
+.pick-bottom .big { margin-top: 12px; }
+.pick-bottom .warn { margin: 10px 0 0; }
+.map-picker .leaflet-top.leaflet-right { top: max(4px, env(safe-area-inset-top)); }
+.you-dot { animation: you-pulse 2s ease-in-out infinite; }
+@keyframes you-pulse { 50% { stroke-width: 7; stroke-opacity: 0.6; } }
+@keyframes picker-in { from { opacity: 0; transform: scale(1.03); } }
 
 /* Flash ao capturar */
 .flash { position: fixed; inset: 0; background: var(--surface); opacity: 0; pointer-events: none; z-index: 2500; }

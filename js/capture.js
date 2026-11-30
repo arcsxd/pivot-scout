@@ -1,7 +1,8 @@
 // Tela do celular: captura da ponta externa do pivot.
 import { applyI18n, bindLangToggle, t } from './i18n.js';
 import { $, compressImage, copyText, escapeHtml, formatDate, registerSW, toast } from './ui.js';
-import { watchPosition, accuracyLevel, formatAccuracy } from './geo.js';
+import { watchPosition, accuracyLevel, formatAccuracy, pointAccClass, pointAccText } from './geo.js';
+import { openPicker } from './mappick.js';
 import { formatLatLng } from './export.js';
 import { kvGet, kvSet, kvDel, putPoint, getPoints, deletePoint } from './store.js';
 import { loginWithCode, dataRepo } from './auth.js';
@@ -224,9 +225,10 @@ function flashCopied(el) {
 
 $('#capture').addEventListener('click', () => {
   if (!current) return;
-  frozen = { ...current };
+  frozen = { ...current, source: 'gps' };
   $('#cap-coord').textContent = formatLatLng(frozen.lat, frozen.lng);
   setAccBadge($('#cap-acc'), frozen.accuracy);
+  $('#cap-source').textContent = t('save.outerEnd');
   $('#name-err').textContent = '';
   // "Obturador": flash na tela, onda no botão e vibração curta.
   const btn = $('#capture');
@@ -258,6 +260,53 @@ function closeSheet() {
 $('#sheet').addEventListener('cancel', (e) => {
   e.preventDefault();
   resetForm();
+});
+
+// ---------- Marcar pelo mapa ----------
+/** Fazendas para mostrar no mapa: busca no repo quando online e guarda no celular. */
+async function loadFarms() {
+  let farms = (await kvGet('farms')) || [];
+  if (navigator.onLine && session) {
+    try {
+      const gh = dataRepo(session.data_token);
+      const entries = (await gh.listDir('farms')).filter((e) => e.type === 'file' && e.name.endsWith('.json'));
+      const fresh = [];
+      for (const e of entries) {
+        const f = await gh.getFile(e.path);
+        if (f) {
+          const { name, geojson } = JSON.parse(f.text);
+          fresh.push({ name, geojson });
+        }
+      }
+      farms = fresh;
+      await kvSet('farms', farms);
+    } catch { /* usa as guardadas */ }
+  }
+  return farms;
+}
+
+$('#map-btn').addEventListener('click', async () => {
+  vibrate(10);
+  const points = (await getPoints()).map((p) => ({ lat: p.lat, lng: p.lng, name: p.name }));
+  const farmsPromise = loadFarms();
+  // Abre já com os pontos; as fazendas entram assim que chegarem.
+  const farms = await Promise.race([farmsPromise, new Promise((r) => setTimeout(() => r(null), 1500))]);
+  openPicker({
+    gps: () => current,
+    farms: farms || (await kvGet('farms')) || [],
+    points,
+    onPick: (lat, lng) => {
+      frozen = { lat, lng, accuracy: null, altitude: null, timestamp: Date.now(), source: 'map' };
+      $('#cap-coord').textContent = formatLatLng(lat, lng);
+      const badge = $('#cap-acc');
+      badge.textContent = t('map.badge');
+      badge.className = 'badge info';
+      $('#cap-source').textContent = t('map.source');
+      $('#name-err').textContent = '';
+      $('#sheet').showModal();
+      $('#name').focus();
+    },
+  });
 });
 
 // ---------- Foto ----------
@@ -321,7 +370,8 @@ $('#save-form').addEventListener('submit', async (e) => {
     name,
     lat: Number(frozen.lat.toFixed(7)),
     lng: Number(frozen.lng.toFixed(7)),
-    accuracy_m: Math.round(frozen.accuracy * 10) / 10,
+    accuracy_m: frozen.accuracy != null ? Math.round(frozen.accuracy * 10) / 10 : null,
+    source: frozen.source || 'gps',
     altitude_m: frozen.altitude != null ? Math.round(frozen.altitude * 10) / 10 : null,
     captured_at: when.toISOString(),
     team_id: session.team_id,
@@ -394,7 +444,7 @@ async function renderList() {
         <div class="top"><span class="name">${escapeHtml(p.name)}</span>${st}</div>
         <span class="coord copyable" data-act="copy" role="button" tabindex="0" title="${escapeHtml(t('act.clickCopy'))}">${coord}</span>
         <div class="foot-row">
-          <div class="meta"><span class="badge ${accuracyLevel(p.accuracy_m)}">${formatAccuracy(p.accuracy_m)}</span>
+          <div class="meta"><span class="badge ${pointAccClass(p)}">${p.source === 'map' ? icon('map') : ''}${pointAccText(p)}</span>
             <span>${escapeHtml(formatDate(p.captured_at))}</span>${p.photoBlob ? icon('camera') : ''}${life}</div>
           <div class="actions">
             ${navigator.share ? `<button class="icon-btn small" data-act="share" type="button" title="${escapeHtml(t('act.share'))}">${icon('share')}</button>` : ''}
@@ -422,7 +472,7 @@ $('#points').addEventListener('click', async (e) => {
       toast(`${t('act.copied')} ${coord}`);
     }
   } else if (btn.dataset.act === 'share') {
-    const text = `${p.name}\n${coord}\n${formatAccuracy(p.accuracy_m)}\nhttps://maps.google.com/?q=${p.lat},${p.lng}`;
+    const text = `${p.name}\n${coord}\n${pointAccText(p)}\nhttps://maps.google.com/?q=${p.lat},${p.lng}`;
     navigator.share({ title: p.name, text }).catch(() => {});
   } else if (btn.dataset.act === 'remove') {
     if (!confirm(p.synced ? t('list.removeConfirm') : t('list.removePendingConfirm'))) return;

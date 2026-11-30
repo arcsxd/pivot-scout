@@ -2,7 +2,7 @@
 import { applyI18n, bindLangToggle, t } from './i18n.js';
 import { $, copyText, download, escapeHtml, formatDate, registerSW, stamp, toast } from './ui.js';
 import { chime, disableNotify, enableNotify, notifyEnabled, notifyPermission, setSound, showNotification, soundEnabled } from './notify.js';
-import { accuracyLevel, formatAccuracy } from './geo.js';
+import { accuracyLevel, formatAccuracy, pointAccClass, pointAccText } from './geo.js';
 import { formatLatLng, toGeoJSON, toKML } from './export.js';
 import { loginWithCode, loginAdmin, dataRepo } from './auth.js';
 import { readFarmFile, farmLabel } from './kml.js';
@@ -325,7 +325,7 @@ function announce(arrived) {
   for (const p of arrived.slice(0, 3)) {
     const farm = farmOf(p);
     const body = [
-      `${formatLatLng(p.lat, p.lng)} · ${formatAccuracy(p.accuracy_m)}`,
+      `${formatLatLng(p.lat, p.lng)} · ${pointAccText(p)}`,
       [farm, p.team_label, p.operator].filter(Boolean).join(' · '),
     ]
       .filter(Boolean)
@@ -410,7 +410,7 @@ function popupHtml(p) {
   return `<strong style="font-size:15px">${escapeHtml(p.name)}</strong><br>
     <span class="mono copyable" data-act="copy" data-id="${escapeHtml(p.id)}" title="${escapeHtml(t('act.clickCopy'))}">${formatLatLng(p.lat, p.lng)}</span><br>
     ${farmOf(p) ? `${escapeHtml(farmOf(p))}<br>` : ''}
-    <span class="badge ${accuracyLevel(p.accuracy_m)}">${formatAccuracy(p.accuracy_m)}</span> ${escapeHtml(formatDate(p.captured_at))}<br>
+    <span class="badge ${pointAccClass(p)}">${p.source === 'map' ? icon('map') : ''}${pointAccText(p)}</span> ${escapeHtml(formatDate(p.captured_at))}<br>
     <span class="muted">${escapeHtml(who)} · ${escapeHtml(t('exp.in', { t: formatRemaining(p) }))}</span>
     ${p.photo ? `<div class="row"><button class="btn small" data-act="photo" data-id="${escapeHtml(p.id)}" type="button">${icon('image')}${escapeHtml(t('panel.photo'))}</button></div>` : ''}`;
 }
@@ -476,7 +476,7 @@ function render() {
           <div class="sub">${escapeHtml([p.team_label, p.operator].filter(Boolean).join(' · '))}</div></td>
         <td class="mono"><span class="copyable" data-act="copy" title="${escapeHtml(t('act.clickCopy'))}">${formatLatLng(p.lat, p.lng)}</span></td>
         <td>${escapeHtml(farmOf(p))}</td>
-        <td><span class="badge ${accuracyLevel(p.accuracy_m)}">${formatAccuracy(p.accuracy_m)}</span></td>
+        <td><span class="badge ${pointAccClass(p)}" ${p.source === 'map' ? `title="${escapeHtml(t('map.source'))}"` : ''}>${p.source === 'map' ? icon('map') : ''}${pointAccText(p)}</span></td>
         <td>${escapeHtml(formatDate(p.captured_at))}</td>
         <td><span class="expiry ${life < 0.125 ? 'soon' : ''}" title="${escapeHtml(t('exp.title'))}">${escapeHtml(formatRemaining(p, now))}<span class="bar"><span style="width:${(life * 100).toFixed(1)}%"></span></span></span></td>
         <td><div class="actions">

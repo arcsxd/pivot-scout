@@ -59,6 +59,15 @@ No painel do PC, use **Fazendas → Importar KML / KMZ**. Serve um arquivo expor
 - A coluna **Fazenda** da tabela mostra em qual fazenda (e talhão) cada ponto caiu. Essa informação também vai nas exportações.
 - Polígonos com buracos e arquivos com vários talhões são suportados.
 
+## Marcar ponto pelo mapa (celular)
+
+O botão **Mapa** na barra inferior abre um mapa de satélite em tela cheia, com um alfinete fixo no centro:
+- arraste o mapa, ou toque num lugar, até a ponta do pivot ficar sob o alfinete;
+- o mapa mostra sua posição (ponto azul), as áreas das fazendas importadas e os pontos que você já marcou;
+- **Usar este ponto** abre a mesma folha de nome e foto.
+
+Esses pontos são salvos com `source: "map"` e sem precisão de GPS. No app, no painel e nas exportações eles aparecem com o selo **Mapa**. O mapa de satélite precisa de internet.
+
 ## Copiar coordenada
 
 Clique (ou toque) em qualquer `lat, long`: na tabela, no balão do mapa, na lista do celular ou na posição atual do GPS. A coordenada é copiada no formato `-15.780123, -47.929234`.

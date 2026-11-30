@@ -452,6 +452,34 @@ try {
   await panel2.waitForSelector('#admin-link:not([hidden])');
   log('senha de admin entra no painel');
 
+  // ---------- Celular: marcar ponto pelo mapa ----------
+  await cap.click('#map-btn');
+  await cap.waitForSelector('#map-picker[open]');
+  await cap.waitForFunction(() => window.__pivotPickMap);
+  await cap.waitForFunction(() => document.querySelector('#pick-dist').textContent.includes('0 m de você'));
+  await cap.evaluate(() => window.__pivotPickMap.setView([-15.7812345, -47.9301234], 18, { animate: false }));
+  await cap.waitForFunction(() => document.querySelector('#pick-coord').textContent === '-15.781235, -47.930123');
+  assert.match(await cap.textContent('#pick-dist'), /m de você/);
+  await cap.screenshot({ path: join(SHOTS, '10-celular-mapa.png') });
+  await cap.click('#pick-use');
+  await cap.waitForSelector('#sheet[open]');
+  assert.equal(await cap.textContent('#cap-coord'), '-15.781235, -47.930123');
+  assert.equal((await cap.textContent('#cap-acc')).trim(), 'Mapa');
+  await cap.fill('#name', 'Pivot 20 (mapa)');
+  await cap.click('#save-form button[type=submit]');
+  await cap.waitForFunction(() => !document.querySelector('#sheet').open);
+  await cap.waitForFunction(() => document.querySelector('#pending-count').textContent === '0', null, { timeout: 20000 });
+  const mapRec = [...repos['arcsxd/pivot-scout-data'].files.keys()]
+    .filter((k) => k.startsWith('points/') && k.endsWith('.json'))
+    .map((k) => JSON.parse(textOf('arcsxd/pivot-scout-data', k)))
+    .find((r) => r.name === 'Pivot 20 (mapa)');
+  assert.equal(mapRec.source, 'map');
+  assert.equal(mapRec.accuracy_m, null);
+  assert.equal(mapRec.lat, -15.7812345);
+  await panel.waitForFunction(() => document.querySelector('#rows').textContent.includes('Pivot 20 (mapa)'), null, { timeout: 25000 });
+  assert.equal((await panel.locator('#rows tr', { hasText: 'Pivot 20' }).locator('td').nth(4).textContent()).trim(), 'Mapa');
+  log('celular: ponto marcado pelo mapa salvo com origem "mapa" e aparece no painel');
+
   // ---------- Admin: quem está online ----------
   const presenceFiles = () => [...(repos['arcsxd/pivot-scout-data'].branches.presence?.keys() || [])].filter((k) => k.startsWith('presence/'));
   assert.ok(presenceFiles().length >= 2, 'celular e painel mandam sinal de vida: ' + presenceFiles());

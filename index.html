@@ -98,10 +98,14 @@
         <svg class="i"><use href="icons/sprite.svg#cloud-up"/></svg>
         <strong id="pending-count">0</strong>
       </button>
+      <button id="map-btn" class="sync-chip map-chip" type="button" data-i18n-title="map.open">
+        <svg class="i"><use href="icons/sprite.svg#map"/></svg>
+        <span data-i18n="map.short">Mapa</span>
+      </button>
       <button id="capture" class="capture-btn" type="button" disabled>
         <span class="burst" aria-hidden="true"></span>
         <svg class="i"><use href="icons/sprite.svg#target"/></svg>
-        <span data-i18n="gps.capture">Capturar ponta do pivot</span>
+        <span data-i18n="gps.capture">Capturar com GPS</span>
       </button>
     </div>
   </div>
@@ -118,7 +122,7 @@
         <svg class="i"><use href="icons/sprite.svg#pin"/></svg>
         <div style="flex:1;min-width:0">
           <div id="cap-coord" class="mono"></div>
-          <div class="muted small-text" data-i18n="save.outerEnd">Ponta externa do pivot</div>
+          <div id="cap-source" class="muted small-text" data-i18n="save.outerEnd">Ponta externa do pivot</div>
         </div>
         <span id="cap-acc" class="badge">—</span>
       </div>
@@ -137,6 +141,27 @@
 
       <button class="btn-primary big" type="submit"><svg class="i"><use href="icons/sprite.svg#check"/></svg><span data-i18n="save.save">Salvar ponto</span></button>
     </form>
+  </dialog>
+
+  <!-- Marcar ponto pelo mapa -->
+  <dialog id="map-picker" class="map-picker" aria-label="Mapa">
+    <div id="pick-map"></div>
+    <div class="pick-pin" aria-hidden="true">
+      <svg viewBox="0 0 40 52"><path d="M20 2C10 2 2 10 2 20c0 13 18 30 18 30s18-17 18-30C38 10 30 2 20 2z" fill="var(--accent)" stroke="#fff" stroke-width="3"/><circle cx="20" cy="20" r="6.5" fill="#fff"/></svg>
+      <span class="pick-shadow"></span>
+    </div>
+    <div class="pick-top">
+      <button id="pick-close" class="icon-btn" type="button" data-i18n-title="edit.cancel"><svg class="i"><use href="icons/sprite.svg#x"/></svg></button>
+      <span class="pick-hint" data-i18n="map.hint">Arraste o mapa até a ponta do pivot ficar no alfinete</span>
+    </div>
+    <button id="pick-locate" class="icon-btn pick-locate" type="button" data-i18n-title="map.locate"><svg class="i"><use href="icons/sprite.svg#locate"/></svg></button>
+    <div class="pick-bottom">
+      <div class="eyebrow" data-i18n="map.chosen">Ponto escolhido</div>
+      <div id="pick-coord" class="mono pick-coord">—</div>
+      <div id="pick-dist" class="muted small-text"></div>
+      <p id="pick-offline" class="warn" hidden data-i18n="map.offline">Sem internet o mapa de satélite não carrega.</p>
+      <button id="pick-use" class="btn-primary big" type="button"><svg class="i"><use href="icons/sprite.svg#check"/></svg><span data-i18n="map.use">Usar este ponto</span></button>
+    </div>
   </dialog>
 
   <div id="flash" class="flash" aria-hidden="true"></div>
