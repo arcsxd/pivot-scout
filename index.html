@@ -83,6 +83,17 @@
       </div>
       <ul id="points" class="point-list"></ul>
 
+      <section class="card kml-card reveal" style="--i:2">
+        <div class="card-head">
+          <h2 style="display:flex;align-items:center;gap:8px"><svg class="i"><use href="icons/sprite.svg#layers"/></svg><span data-i18n="kml.title">Enviar KML para o painel</span></h2>
+        </div>
+        <p class="muted small-text" data-i18n="kml.lead">Mande a área da fazenda (.kml ou .kmz) que está no celular. Ela aparece no mapa do painel do PC.</p>
+        <input id="kml-file" class="file-hidden" type="file" accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/xml,text/xml">
+        <button id="kml-btn" class="btn" type="button" style="width:100%"><svg class="i"><use href="icons/sprite.svg#upload"/></svg><span data-i18n="kml.pick">Escolher arquivo KML</span></button>
+        <p id="kml-err" class="error" role="alert"></p>
+        <ul id="kml-list" class="list"></ul>
+      </section>
+
       <footer class="foot">
         <span id="team-label" class="badge brand"></span>
         <a href="painel.html" data-i18n="act.panel">Painel do PC</a>

@@ -1,6 +1,6 @@
 // Service worker: deixa o app abrir sem internet.
 // Ao publicar mudanças, aumente VERSION para os celulares pegarem a versão nova.
-const VERSION = 'ps-v8';
+const VERSION = 'ps-v9';
 const SHELL = [
   './',
   'index.html',
@@ -26,6 +26,7 @@ const SHELL = [
   'js/github.js',
   'js/i18n.js',
   'js/kml.js',
+  'js/kmlsend.js',
   'js/mappick.js',
   'js/notify.js',
   'js/painel.js',
@@ -50,6 +51,23 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
+  // Android: arquivo KML/KMZ compartilhado com o app (menu "Compartilhar").
+  if (req.method === 'POST' && new URL(req.url).pathname.endsWith('/share-target')) {
+    e.respondWith(
+      (async () => {
+        try {
+          const form = await req.formData();
+          const file = form.get('file');
+          if (file && typeof file !== 'string') {
+            const cache = await caches.open('ps-share');
+            await cache.put('shared-file', new Response(file, { headers: { 'x-name': encodeURIComponent(file.name || 'compartilhado.kml') } }));
+          }
+        } catch { /* arquivo inválido: só abre o app */ }
+        return Response.redirect(new URL('index.html?share=1', self.registration.scope).href, 303);
+      })(),
+    );
+    return;
+  }
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   // API do GitHub e mapas: sempre direto na rede.

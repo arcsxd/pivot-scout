@@ -3,6 +3,7 @@ import { applyI18n, bindLangToggle, t } from './i18n.js';
 import { $, compressImage, copyText, escapeHtml, formatDate, registerSW, toast } from './ui.js';
 import { watchPosition, accuracyLevel, formatAccuracy, pointAccClass, pointAccText } from './geo.js';
 import { openPicker } from './mappick.js';
+import { getOutbox, queueKml, sendOutbox, suggestName, takeSharedFile } from './kmlsend.js';
 import { formatLatLng } from './export.js';
 import { kvGet, kvSet, kvDel, putPoint, getPoints, deletePoint } from './store.js';
 import { loginWithCode, dataRepo } from './auth.js';
@@ -94,6 +95,9 @@ function showApp() {
   renderList();
   trySync();
   startHeartbeat();
+  renderKmlList();
+  sendKmls();
+  checkShared();
 }
 
 // ---------- Presença (admin vê quem está online) ----------
@@ -309,6 +313,76 @@ $('#map-btn').addEventListener('click', async () => {
   });
 });
 
+// ---------- Enviar KML para o painel ----------
+async function renderKmlList() {
+  const list = await getOutbox();
+  $('#kml-list').innerHTML = list
+    .slice(0, 8)
+    .map(
+      (k) => `<li>
+        <div><div class="name">${escapeHtml(k.name)}</div>
+          <div class="muted small-text">${escapeHtml(k.file)} · ${escapeHtml(t('kml.areas', { n: k.geojson.features.length }))} · ${escapeHtml(formatDate(k.imported_at))}</div></div>
+        ${k.sent ? `<span class="state sent">${icon('check')}${escapeHtml(t('kml.stSent'))}</span>` : `<span class="state waiting">${icon('clock')}${escapeHtml(t('kml.stWait'))}</span>`}
+      </li>`,
+    )
+    .join('');
+}
+
+async function sendKmls() {
+  if (!session || !navigator.onLine) return 0;
+  try {
+    const n = await sendOutbox(dataRepo(session.data_token));
+    if (n) await renderKmlList();
+    return n;
+  } catch (e) {
+    $('#kml-err').textContent = t('sync.error') + e.message;
+    return 0;
+  }
+}
+
+/** Recebe um arquivo (escolhido ou compartilhado), pede o nome e envia. */
+async function handleKmlFile(file) {
+  const err = $('#kml-err');
+  const btn = $('#kml-btn');
+  err.textContent = '';
+  btn.disabled = true;
+  btn.lastElementChild.textContent = t('kml.reading');
+  try {
+    const suggested = await suggestName(file);
+    const name = prompt(t('kml.namePrompt'), suggested)?.trim();
+    if (!name) return;
+    await queueKml(file, name, session);
+    await renderKmlList();
+    vibrate(20);
+    const sent = await sendKmls();
+    if (sent) showSuccess(t('kml.sent'));
+    else toast(t('kml.queued'));
+  } catch (e) {
+    err.textContent = e.message || String(e);
+  } finally {
+    btn.disabled = false;
+    btn.lastElementChild.textContent = t('kml.pick');
+  }
+}
+
+$('#kml-btn').addEventListener('click', () => $('#kml-file').click());
+$('#kml-file').addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (file) handleKmlFile(file);
+});
+
+/** Android: KML compartilhado pelo menu "Compartilhar" chega aqui. */
+async function checkShared() {
+  if (!new URLSearchParams(location.search).has('share')) return;
+  history.replaceState(null, '', location.pathname);
+  const file = await takeSharedFile();
+  if (!file) return;
+  toast(t('kml.shared', { name: file.name }));
+  $('.kml-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  await handleKmlFile(file);
+}
+
 // ---------- Foto ----------
 $('#photo-btn').addEventListener('click', () => $('#photo').click());
 $('#photo').addEventListener('change', async (e) => {
@@ -486,6 +560,7 @@ $('#points').addEventListener('click', async (e) => {
 // ---------- Sincronização ----------
 async function trySync(manual = false) {
   if (!session) return;
+  sendKmls();
   const msg = $('#sync-msg');
   const pending = (await getPoints()).filter((p) => !p.synced).length;
   if (!pending) {

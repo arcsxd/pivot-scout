@@ -223,6 +223,7 @@ async function load({ silent = false } = {}) {
     const firstLoad = lastSig === null;
     lastSig = sig;
     const before = new Set(points.map((p) => p.id));
+    const farmsBefore = new Set(farms.map((f) => f.id));
     farms = (
       await mapLimit(farmEntries, 4, async (e) => {
         const f = await gh.getFile(e.path);
@@ -255,6 +256,10 @@ async function load({ silent = false } = {}) {
     }
     render();
     if (arrived.length) announce(arrived);
+    if (!firstLoad) {
+      const newFarms = farms.filter((f) => !farmsBefore.has(f.id));
+      if (newFarms.length) announceFarms(newFarms);
+    }
     cleanupExpired();
   } catch (e) {
     if (e?.status === 401 || e?.status === 403 || !silent) {
@@ -333,6 +338,25 @@ function announce(arrived) {
     showNotification(t('notify.title', { name: p.name }), body, { tag: `ps-${p.id}`, onClick: () => setActive(p.id) });
   }
   if (arrived.length > 3) showNotification(t('live.newMany', { n: arrived.length }), t('notify.more'), { tag: 'ps-many' });
+}
+
+/** Área (KML) enviada pelo celular ou importada em outro PC. */
+function announceFarms(list) {
+  const f = list[0];
+  const who = [f.operator, f.team_label].filter(Boolean).join(' · ');
+  toast(`${t('farm.received', { name: f.name })}${who ? ` (${who})` : ''}`);
+  if (soundEnabled()) chime();
+  if (document.visibilityState !== 'visible' || !document.hasFocus()) setUnseen(unseen + list.length);
+  if (map) {
+    const b = L.geoJSON(f.geojson).getBounds();
+    if (b.isValid()) map.flyToBounds(b.pad(0.15), { duration: 0.8 });
+  }
+  if (notifyEnabled() && (document.visibilityState !== 'visible' || !document.hasFocus())) {
+    for (const farm of list.slice(0, 3)) {
+      const by = [farm.operator, farm.team_label].filter(Boolean).join(' · ');
+      showNotification(t('farm.received', { name: farm.name }), [farm.file, by].filter(Boolean).join('\n'), { tag: `ps-farm-${farm.id}` });
+    }
+  }
 }
 
 function renderNotifyButtons() {
@@ -656,7 +680,7 @@ function renderFarms() {
         .map(
           (f) => `<li data-id="${escapeHtml(f.id)}">
         <div class="title"><span>${escapeHtml(f.name)}</span><span class="badge info">${f.geojson.features.length} ${escapeHtml(t('farm.areas'))}</span></div>
-        <div class="meta">${escapeHtml(f.file || '')} · ${escapeHtml(formatDate(f.imported_at))}</div>
+        <div class="meta">${escapeHtml(f.file || '')}${f.from === 'celular' ? ` · ${escapeHtml(t('farm.fromPhone', { who: [f.operator, f.team_label].filter(Boolean).join(' · ') }))}` : ''} · ${escapeHtml(formatDate(f.imported_at))}</div>
         <div class="row">
           <button class="btn small" data-act="zoom" type="button">${escapeHtml(t('farm.zoom'))}</button>
           <button class="btn-danger small" data-act="remove" type="button">${escapeHtml(t('farm.remove'))}</button>

@@ -68,6 +68,14 @@ O botão **Mapa** na barra inferior abre um mapa de satélite em tela cheia, com
 
 Esses pontos são salvos com `source: "map"` e sem precisão de GPS. No app, no painel e nas exportações eles aparecem com o selo **Mapa**. O mapa de satélite precisa de internet.
 
+## Enviar KML do celular para o painel
+
+No celular, o cartão **Enviar KML para o painel** (abaixo de "Meus pontos") pega um `.kml` ou `.kmz`, pede o nome da área e envia.
+- **Sem internet:** o arquivo fica na fila ("Na fila") e é enviado sozinho quando a conexão volta.
+- **Android com o app instalado na tela inicial:** o Pivot Scout aparece no menu **Compartilhar**. Dá para mandar o KML direto do WhatsApp, do e-mail ou do Google Earth.
+- **No painel:** a área entra em **Fazendas**, o mapa vai até ela e aparece o aviso "Nova área recebida", com som e notificação do sistema. A lista de fazendas mostra quem enviou.
+- **Onde fica:** a área é gravada em `farms/<id>.json` no repo de dados, com `from: "celular"`, a equipe e o operador.
+
 ## Copiar coordenada
 
 Clique (ou toque) em qualquer `lat, long`: na tabela, no balão do mapa, na lista do celular ou na posição atual do GPS. A coordenada é copiada no formato `-15.780123, -47.929234`.
