@@ -568,10 +568,11 @@ try {
   oldMeta.uploaded_at = new Date(Date.now() - 25 * 3600 * 1000).toISOString();
   dataR.files.set(oldMetaPath, { bytes: Buffer.from(JSON.stringify(oldMeta)), sha: newSha() });
   await panel.click('#refresh');
-  await panel.waitForFunction(() => document.querySelector('#cloud-count').textContent === '1', null, { timeout: 15000 });
-  for (let i = 0; i < 50 && dataR.files.has(kmzPath); i++) await new Promise((r) => setTimeout(r, 100));
-  assert.ok(!dataR.files.has(kmzPath) && !dataR.files.has(oldMetaPath), 'arquivo vencido apagado');
-  log('apagar remove da nuvem; arquivo com mais de 24 h some e é apagado');
+  await new Promise((r) => setTimeout(r, 2500));
+  assert.equal(await panel.textContent('#cloud-count'), '2', 'arquivo antigo continua na nuvem');
+  assert.ok(dataR.files.has(kmzPath) && dataR.files.has(oldMetaPath), 'arquivos da nuvem são permanentes');
+  assert.ok(!(await panel.locator('#cloud-list').textContent()).includes('apaga em'));
+  log('apagar remove da nuvem; arquivos com mais de 24 h continuam (permanentes)');
 
   // ---------- Admin: quem está online ----------
   const presenceFiles = () => [...(repos['arcsxd/pivot-scout-data'].branches.presence?.keys() || [])].filter((k) => k.startsWith('presence/'));

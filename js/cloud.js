@@ -2,10 +2,9 @@
 // Cada arquivo fica no repo de dados como:
 //   files/<id>.kml|kmz  → o arquivo original (é o que se baixa)
 //   files/<id>.json     → dados: nome, tamanho, quem enviou, quando
-// Os arquivos são apagados 24 h depois do envio (como os pontos).
+// Os arquivos são permanentes: só saem quando alguém apaga.
 import { blobToB64, utf8ToB64 } from './github.js';
 import { readFarmFile } from './kml.js';
-import { isExpired } from './expiry.js';
 
 export const MAX_BYTES = 25 * 1024 * 1024;
 const MIME = { kml: 'application/vnd.google-earth.kml+xml', kmz: 'application/vnd.google-earth.kmz' };
@@ -55,7 +54,7 @@ export async function uploadFile(gh, { id, file, who, from }) {
 
 const metaCache = new Map(); // sha -> meta
 
-/** Lista os arquivos da nuvem (sem os vencidos), mais novos primeiro. */
+/** Lista os arquivos da nuvem, mais novos primeiro. */
 export async function listFiles(gh) {
   const entries = (await gh.listDir('files')).filter((e) => e.type === 'file' && e.name.endsWith('.json'));
   const metas = [];
@@ -73,8 +72,7 @@ export async function listFiles(gh) {
     }
     metas.push(meta);
   }
-  const all = metas.sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at));
-  return { files: all.filter((m) => !isExpired(m)), expired: all.filter((m) => isExpired(m)) };
+  return { files: metas.sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at)) };
 }
 
 /** Baixa o arquivo original como File (com o nome original). */

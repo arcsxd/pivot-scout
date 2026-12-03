@@ -291,7 +291,7 @@ async function refreshCloud(announceNew) {
   if (!gh || cloudLoading) return;
   cloudLoading = true;
   try {
-    const { files, expired } = await listFiles(gh);
+    const { files } = await listFiles(gh);
     if (cloudKnown && announceNew) {
       const arrived = files.filter((f) => !cloudKnown.has(f.id) && !myUploads.has(f.id));
       for (const f of arrived) cloudNew.add(f.id);
@@ -302,8 +302,6 @@ async function refreshCloud(announceNew) {
     cloudFiles = files;
     if (changed || !$('#cloud-list').children.length) renderCloud();
     else $('#cloud-count').textContent = files.length;
-    // Arquivos com mais de 24 h: apaga (a tarefa agendada do repo também apaga).
-    for (const m of expired) deleteCloudFile(gh, m).catch(() => {});
   } catch (e) {
     console.warn('nuvem', e);
   } finally {

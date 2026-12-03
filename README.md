@@ -76,7 +76,7 @@ Uma nuvem de arquivos KML/KMZ compartilhada entre o celular e o painel do PC.
 - **Baixar:** baixa o **arquivo original**, sem alteração. No celular também dá para **Compartilhar**, por exemplo com o Google Earth ou o WhatsApp.
 - **Ver no mapa:** mostra o KML por cima do mapa (tracejado azul), sem importar como fazenda. No celular abre no mapa de marcar pontos.
 - **Avisos:** um arquivo novo gera aviso no celular e no painel (com som e notificação do sistema no painel), dizendo quem enviou.
-- **Validade:** cada arquivo é apagado 24 h depois do envio, pela tarefa agendada do repo de dados e pelo painel.
+- **Permanentes:** os arquivos ficam guardados até alguém apagar (não expiram em 24 h como os pontos).
 - **Como é guardado:** no repo de dados, em `files/<id>.kml|kmz` (o arquivo) + `files/<id>.json` (nome, tamanho, quem enviou, `uploaded_at`).
 
 ## Copiar coordenada
@@ -85,7 +85,7 @@ Clique (ou toque) em qualquer `lat, long`: na tabela, no balão do mapa, na list
 
 ## Pontos apagam sozinhos em 24 h
 
-Cada ponto (e a foto), assim como cada arquivo da nuvem, é apagado **24 h depois de chegar na nuvem** (`uploaded_at`). Um ponto capturado sem sinal ainda fica 24 h visível depois de enviado.
+Cada ponto (e a foto) é apagado **24 h depois de chegar na nuvem** (`uploaded_at`). Um ponto capturado sem sinal ainda fica 24 h visível depois de enviado.
 
 - **No repo de dados**, uma tarefa agendada do GitHub Actions roda a cada hora e apaga os pontos vencidos. Os arquivos ficam em `tools/data-repo/` e precisam ser copiados para o `pivot-scout-data`:
   - `.github/workflows/apagar-24h.yml`
