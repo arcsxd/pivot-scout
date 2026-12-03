@@ -480,41 +480,6 @@ try {
   assert.equal((await panel.locator('#rows tr', { hasText: 'Pivot 20' }).locator('td').nth(4).textContent()).trim(), 'Mapa');
   log('celular: ponto marcado pelo mapa salvo com origem "mapa" e aparece no painel');
 
-  // ---------- Celular: enviar KML para o painel ----------
-  const farmFilesNow = () => [...repos['arcsxd/pivot-scout-data'].files.keys()].filter((k) => k.startsWith('farms/'));
-  assert.equal(farmFilesNow().length, 0);
-  cap.once('dialog', (d) => d.accept(d.defaultValue()));
-  await cap.setInputFiles('#kml-file', join(ROOT, 'tests/fixtures/fazenda.kmz'));
-  await cap.waitForFunction(() => document.querySelector('#kml-list').textContent.includes('Enviado'), null, { timeout: 20000 });
-  assert.equal(farmFilesNow().length, 1);
-  const sentFarm = JSON.parse(textOf('arcsxd/pivot-scout-data', farmFilesNow()[0]));
-  assert.equal(sentFarm.name, 'Fazenda Santa Rita');
-  assert.equal(sentFarm.from, 'celular');
-  assert.equal(sentFarm.operator, 'João');
-  assert.equal(sentFarm.geojson.features.length, 2);
-  await cap.locator('.kml-card').scrollIntoViewIfNeeded();
-  await cap.screenshot({ path: join(SHOTS, '11-celular-kml.png') });
-  await panel.waitForFunction(() => document.querySelector('#farms-count').textContent === '1', null, { timeout: 25000 });
-  await panel.waitForFunction(() => document.querySelector('#toast').textContent.includes('Nova área recebida: Fazenda Santa Rita'));
-  assert.match(await panel.textContent('#toast'), /João/);
-  log('celular envia KMZ; painel recebe a área com aviso: ' + (await panel.textContent('#toast')));
-
-  // Sem internet: fica na fila e sai sozinho quando volta
-  await phone.setOffline(true);
-  cap.once('dialog', (d) => d.accept('Talhão Norte'));
-  await cap.setInputFiles('#kml-file', join(ROOT, 'tests/fixtures/fazenda.kml'));
-  await cap.waitForFunction(() => document.querySelector('#kml-list').textContent.includes('Na fila'));
-  assert.equal(farmFilesNow().length, 1);
-  await phone.setOffline(false);
-  await cap.waitForFunction(() => !document.querySelector('#kml-list').textContent.includes('Na fila'), null, { timeout: 20000 });
-  assert.equal(farmFilesNow().length, 2);
-  await panel.waitForFunction(() => document.querySelector('#farms-count').textContent === '2', null, { timeout: 25000 });
-  await panel.click('#farms-btn');
-  assert.match(await panel.textContent('#farm-list'), /enviado do celular por João · Equipe Pelican/);
-  await panel.screenshot({ path: join(SHOTS, '12-painel-area-recebida.png') });
-  await panel.click('#farm-close');
-  log('sem internet o KML fica na fila e é enviado quando a conexão volta');
-
   // ---------- Admin: quem está online ----------
   const presenceFiles = () => [...(repos['arcsxd/pivot-scout-data'].branches.presence?.keys() || [])].filter((k) => k.startsWith('presence/'));
   assert.ok(presenceFiles().length >= 2, 'celular e painel mandam sinal de vida: ' + presenceFiles());
@@ -558,22 +523,6 @@ try {
   await swPage.goto(BASE + 'index.html');
   await swPage.evaluate(() => navigator.serviceWorker.ready);
   await swPage.waitForTimeout(500);
-  await swPage.reload(); // página passa a ser controlada pelo service worker
-  await swPage.evaluate(() => navigator.serviceWorker.ready);
-  // Android "Compartilhar": o SW recebe o arquivo e guarda para o app.
-  const kmlText = await readFile(join(ROOT, 'tests/fixtures/fazenda.kml'), 'utf8');
-  const shared = await swPage.evaluate(async (text) => {
-    const fd = new FormData();
-    fd.append('file', new File([text], 'fazenda.kml', { type: 'application/vnd.google-earth.kml+xml' }));
-    const res = await fetch('share-target', { method: 'POST', body: fd });
-    const cache = await caches.open('ps-share');
-    const hit = await cache.match('shared-file');
-    return { url: res.url, name: hit && decodeURIComponent(hit.headers.get('x-name')), size: hit ? (await hit.text()).length : 0 };
-  }, kmlText);
-  assert.match(shared.url, /index\.html/);
-  assert.equal(shared.name, 'fazenda.kml');
-  assert.equal(shared.size, kmlText.length);
-  log('compartilhar KML (Android) chega ao app pelo service worker');
   await sw.setOffline(true);
   await swPage.reload();
   await swPage.waitForSelector('#login:not([hidden])');

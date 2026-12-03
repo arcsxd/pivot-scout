@@ -566,13 +566,6 @@ body.app-capture { --toast-offset: 84px; background: radial-gradient(120% 60% at
 @keyframes you-pulse { 50% { stroke-width: 7; stroke-opacity: 0.6; } }
 @keyframes picker-in { from { opacity: 0; transform: scale(1.03); } }
 
-.kml-card { margin-top: 18px; }
-.kml-card .card-head h2 { font-size: 1rem; }
-#kml-list:empty { display: none; }
-#kml-list { margin-top: 6px; }
-#kml-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; animation: rise-in 360ms var(--ease-out) both; }
-#kml-list .name { font-weight: 700; overflow-wrap: anywhere; }
-
 /* Flash ao capturar */
 .flash { position: fixed; inset: 0; background: var(--surface); opacity: 0; pointer-events: none; z-index: 2500; }
 .flash.go { animation: flash 420ms ease-out; }
