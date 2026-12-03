@@ -234,6 +234,9 @@ try {
   await cap.waitForSelector('#app:not([hidden])');
   await cap.waitForFunction(() => !document.querySelector('#capture').disabled);
   assert.equal(await cap.textContent('#lat'), '-15.780123');
+  const { APP_VERSION } = await import('../js/config.js');
+  assert.equal(await cap.textContent('.foot [data-app-version]'), APP_VERSION);
+  assert.match(await readFile(join(ROOT, 'sw.js'), 'utf8'), new RegExp(`const VERSION = 'ps-${APP_VERSION}'`), 'versão do sw.js igual à do app');
   assert.match(await cap.getAttribute('#acc', 'class'), /good/);
   await cap.screenshot({ path: join(SHOTS, '3-celular-gps.png') });
 

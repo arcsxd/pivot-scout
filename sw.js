@@ -1,6 +1,6 @@
 // Service worker: deixa o app abrir sem internet.
 // Ao publicar mudanças, aumente VERSION para os celulares pegarem a versão nova.
-const VERSION = 'ps-v9';
+const VERSION = 'ps-v10'; // nunca reutilize um número já publicado
 const SHELL = [
   './',
   'index.html',
@@ -38,7 +38,13 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' busca tudo de novo no servidor (ignora o cache HTTP do navegador).
+  e.waitUntil(
+    caches
+      .open(VERSION)
+      .then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (e) => {
@@ -76,7 +82,7 @@ self.addEventListener('fetch', (e) => {
   // Demais arquivos: responde do cache e atualiza em segundo plano.
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {
-      const net = fetch(req)
+      const net = fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();

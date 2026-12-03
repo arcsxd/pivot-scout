@@ -773,9 +773,11 @@ function exportList() {
   return list.map((p) => ({ ...p, farm: farmOf(p) || null }));
 }
 $('#export-kml').addEventListener('click', () => {
+  if (!exportList().length) return toast(t('panel.exportEmpty'), 'error');
   download(`pivot-scout-${stamp()}.kml`, toKML(exportList()), 'application/vnd.google-earth.kml+xml');
 });
 $('#export-geo').addEventListener('click', () => {
+  if (!exportList().length) return toast(t('panel.exportEmpty'), 'error');
   download(`pivot-scout-${stamp()}.geojson`, JSON.stringify(toGeoJSON(exportList()), null, 2), 'application/geo+json');
 });
 

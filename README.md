@@ -129,4 +129,4 @@ O `npm run e2e` usa Playwright com uma API do GitHub simulada, e as screenshots 
 
 Para rodar localmente, use `npm run serve` e abra `http://localhost:8080`. O GPS no navegador exige `localhost` ou HTTPS.
 
-Ao publicar mudanças, aumente `VERSION` em `sw.js` para os celulares baixarem a versão nova.
+Ao publicar mudanças, aumente a versão em **dois lugares**: `APP_VERSION` em `js/config.js` e `VERSION` em `sw.js` (ex.: `v11` / `ps-v11`). **Nunca reutilize um número já publicado:** os celulares acham que já estão atualizados. A versão aparece no rodapé do app e no topo do painel, e o app recarrega sozinho quando detecta uma versão nova.

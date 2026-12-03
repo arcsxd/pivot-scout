@@ -1,5 +1,6 @@
 // Utilidades de interface compartilhadas.
 import { getLang } from './i18n.js';
+import { APP_VERSION } from './config.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -89,6 +90,29 @@ export async function compressImage(file, max = 1600, quality = 0.72) {
 export function registerSW() {
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const url = new URL(location.pathname.includes('/tools/') ? '../sw.js' : './sw.js', location.href);
-    navigator.serviceWorker.register(url).catch(() => {});
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    // Versão nova instalada: recarrega uma vez para usar os arquivos novos
+    // (só se não houver nenhuma janela aberta, para não perder o que está sendo digitado).
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloading) return;
+      if ([...document.querySelectorAll('dialog')].some((d) => d.open)) return;
+      reloading = true;
+      location.reload();
+    });
+    navigator.serviceWorker
+      .register(url, { updateViaCache: 'none' })
+      .then((reg) => {
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') reg.update().catch(() => {});
+        });
+      })
+      .catch(() => {});
   }
 }
+
+/** Mostra a versão do app em todo elemento [data-app-version]. */
+export function showVersion() {
+  document.querySelectorAll('[data-app-version]').forEach((el) => (el.textContent = APP_VERSION));
+}
+showVersion();
