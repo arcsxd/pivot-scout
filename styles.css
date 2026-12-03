@@ -584,6 +584,7 @@ body.app-capture { --toast-offset: 84px; background: radial-gradient(120% 60% at
   animation-delay: calc(var(--i, 0) * 40ms);
 }
 .file-item.fresh { animation: drop-in 620ms var(--ease-spring) both; border-color: color-mix(in srgb, var(--info) 45%, var(--line)); }
+.file-item.still { animation: none; }
 .file-item.removing { animation: collapse 320ms var(--ease-in-out) forwards; }
 .file-ico { flex: none; width: 44px; height: 52px; border-radius: 8px 14px 8px 8px; display: grid; place-items: center; font: 800 0.72rem var(--font); letter-spacing: 0.04em; color: #fff; background: var(--brand); box-shadow: inset 0 -10px 0 rgb(0 0 0 / 0.12); }
 .file-ico.kmz { background: var(--accent); }

@@ -5,10 +5,10 @@ import { formatSize } from './cloud.js';
 
 const icon = (name) => `<svg class="i" aria-hidden="true"><use href="icons/sprite.svg#${name}"/></svg>`;
 
-export function fileItemHtml(m, { queued = false, canShare = false, isNew = false, i = 0 } = {}) {
+export function fileItemHtml(m, { queued = false, canShare = false, isNew = false, i = 0, still = false } = {}) {
   const who = [m.operator, m.team_label].filter(Boolean).join(' · ');
   const from = m.from === 'painel' ? t('cloud.fromPanel') : t('cloud.fromPhone');
-  return `<li class="file-item ${isNew ? 'fresh' : ''}" style="--i:${Math.min(i, 8)}" data-id="${escapeHtml(m.id)}">
+  return `<li class="file-item ${isNew ? 'fresh' : ''} ${still ? 'still' : ''}" style="--i:${Math.min(i, 8)}" data-id="${escapeHtml(m.id)}">
     <div class="file-ico ${m.ext}">${escapeHtml((m.ext || '').toUpperCase())}</div>
     <div class="file-body">
       <div class="file-name">${escapeHtml(m.name)}${isNew ? ` <span class="badge info">${escapeHtml(t('live.newTag'))}</span>` : ''}</div>
@@ -25,6 +25,7 @@ export function fileItemHtml(m, { queued = false, canShare = false, isNew = fals
         : `<div class="file-actions">
       <button class="icon-btn small" data-act="download" type="button" title="${escapeHtml(t('cloud.download'))}">${icon('download')}</button>
       <button class="icon-btn small" data-act="view" type="button" title="${escapeHtml(t('cloud.view'))}">${icon('map')}</button>
+      <button class="icon-btn small" data-act="rename" type="button" title="${escapeHtml(t('cloud.rename'))}">${icon('edit')}</button>
       ${canShare ? `<button class="icon-btn small" data-act="share" type="button" title="${escapeHtml(t('act.share'))}">${icon('share')}</button>` : ''}
       <button class="icon-btn small danger" data-act="delete" type="button" title="${escapeHtml(t('cloud.delete'))}">${icon('trash')}</button>
     </div>`

@@ -3,7 +3,7 @@ import { applyI18n, bindLangToggle, t } from './i18n.js';
 import { $, compressImage, copyText, escapeHtml, formatDate, registerSW, toast } from './ui.js';
 import { watchPosition, accuracyLevel, formatAccuracy, pointAccClass, pointAccText } from './geo.js';
 import { openPicker } from './mappick.js';
-import { validateFile, uploadFile, listFiles, fetchFile, deleteFile as deleteCloudFile, saveToDevice, newCloudId } from './cloud.js';
+import { validateFile, uploadFile, listFiles, fetchFile, deleteFile as deleteCloudFile, saveToDevice, newCloudId, cleanName, renameFile } from './cloud.js';
 import { fileItemHtml } from './cloudui.js';
 import { readFarmFile } from './kml.js';
 import { formatLatLng } from './export.js';
@@ -322,6 +322,7 @@ const CLOUD_OUTBOX = 'cloud_outbox';
 let cloudFiles = []; // da nuvem
 let cloudKnown = null; // ids já vistos (para avisar arquivos novos)
 const cloudNew = new Set();
+const cloudShown = new Set(); // já animados: não animam de novo ao redesenhar
 let cloudBusy = false;
 
 const canShareFiles = () => {
@@ -337,8 +338,9 @@ async function renderCloud() {
   const share = canShareFiles();
   const html = [
     ...queued.map((q, i) => fileItemHtml({ id: q.id, name: q.name, size: q.size, ext: q.ext, from: 'celular', team_label: session?.team_label, operator: session?.operator }, { queued: true, i })),
-    ...cloudFiles.map((m, i) => fileItemHtml(m, { canShare: share, isNew: cloudNew.has(m.id), i: i + queued.length })),
+    ...cloudFiles.map((m, i) => fileItemHtml(m, { canShare: share, isNew: cloudNew.has(m.id), i: i + queued.length, still: cloudShown.has(m.id) })),
   ];
+  cloudFiles.forEach((m) => cloudShown.add(m.id));
   $('#cloud-list').innerHTML = html.length ? html.join('') : `<li class="file-empty">${escapeHtml(t('cloud.empty'))}</li>`;
 }
 
@@ -454,6 +456,16 @@ $('#cloud-list').addEventListener('click', async (e) => {
         overlay: { name: meta.name, geojson },
         onPick: (lat, lng) => pickFromMap(lat, lng),
       });
+    } else if (btn.dataset.act === 'rename') {
+      const typed = prompt(t('cloud.renamePrompt'), meta.name);
+      if (typed == null) return;
+      const name = cleanName(typed, meta.ext);
+      if (!name) return toast(t('cloud.renameEmpty'), 'error');
+      if (name === meta.name) return;
+      const updated = await renameFile(gh, meta, name, session);
+      cloudFiles = cloudFiles.map((f) => (f.id === meta.id ? updated : f));
+      renderCloud();
+      toast(t('cloud.renamed', { name }));
     } else if (btn.dataset.act === 'delete') {
       if (!confirm(t('cloud.deleteConfirm', { name: meta.name }))) return;
       await deleteCloudFile(gh, meta);

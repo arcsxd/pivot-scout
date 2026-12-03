@@ -1,6 +1,6 @@
 // Service worker: deixa o app abrir sem internet.
 // Ao publicar mudanças, aumente VERSION para os celulares pegarem a versão nova.
-const VERSION = 'ps-v11'; // nunca reutilize um número já publicado
+const VERSION = 'ps-v12'; // nunca reutilize um número já publicado
 const SHELL = [
   './',
   'index.html',

@@ -76,6 +76,7 @@ Uma nuvem de arquivos KML/KMZ compartilhada entre o celular e o painel do PC.
 - **Baixar:** baixa o **arquivo original**, sem alteração. No celular também dá para **Compartilhar**, por exemplo com o Google Earth ou o WhatsApp.
 - **Ver no mapa:** mostra o KML por cima do mapa (tracejado azul), sem importar como fazenda. No celular abre no mapa de marcar pontos.
 - **Avisos:** um arquivo novo gera aviso no celular e no painel (com som e notificação do sistema no painel), dizendo quem enviou.
+- **Renomear:** o botão de lápis muda o nome que todos veem e o nome do arquivo baixado. A extensão `.kml`/`.kmz` é mantida e o conteúdo não muda.
 - **Permanentes:** os arquivos ficam guardados até alguém apagar (não expiram em 24 h como os pontos).
 - **Como é guardado:** no repo de dados, em `files/<id>.kml|kmz` (o arquivo) + `files/<id>.json` (nome, tamanho, quem enviou, `uploaded_at`).
 

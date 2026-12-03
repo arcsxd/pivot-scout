@@ -6,7 +6,7 @@ import { accuracyLevel, formatAccuracy, pointAccClass, pointAccText } from './ge
 import { formatLatLng, toGeoJSON, toKML } from './export.js';
 import { loginWithCode, loginAdmin, dataRepo } from './auth.js';
 import { readFarmFile, farmLabel } from './kml.js';
-import { validateFile, uploadFile, listFiles, fetchFile, deleteFile as deleteCloudFile, saveToDevice, newCloudId } from './cloud.js';
+import { validateFile, uploadFile, listFiles, fetchFile, deleteFile as deleteCloudFile, saveToDevice, newCloudId, cleanName, renameFile } from './cloud.js';
 import { fileItemHtml } from './cloudui.js';
 import { heartbeat, newDeviceId, platform } from './presence.js';
 import { isExpired, lifeLeft, formatRemaining } from './expiry.js';
@@ -280,11 +280,13 @@ const myUploads = new Set();
 let cloudLoading = false;
 let overlay = null;
 
+const cloudShown = new Set(); // já animados: não animam de novo ao redesenhar
 function renderCloud() {
   $('#cloud-count').textContent = cloudFiles.length;
   $('#cloud-list').innerHTML = cloudFiles.length
-    ? cloudFiles.map((m, i) => fileItemHtml(m, { isNew: cloudNew.has(m.id), i })).join('')
+    ? cloudFiles.map((m, i) => fileItemHtml(m, { isNew: cloudNew.has(m.id), i, still: cloudShown.has(m.id) })).join('')
     : `<li class="file-empty">${escapeHtml(t('cloud.empty'))}</li>`;
+  if ($('#cloud-dialog').open) cloudFiles.forEach((m) => cloudShown.add(m.id));
 }
 
 async function refreshCloud(announceNew) {
@@ -298,7 +300,8 @@ async function refreshCloud(announceNew) {
       if (arrived.length) announceFiles(arrived);
     }
     cloudKnown = new Set(files.map((f) => f.id));
-    const changed = files.map((f) => f.id).join() !== cloudFiles.map((f) => f.id).join();
+    const key = (list) => list.map((f) => `${f.id}:${f.name}`).join('|');
+    const changed = key(files) !== key(cloudFiles);
     cloudFiles = files;
     if (changed || !$('#cloud-list').children.length) renderCloud();
     else $('#cloud-count').textContent = files.length;
@@ -403,6 +406,17 @@ $('#cloud-list').addEventListener('click', async (e) => {
       const { geojson } = await readFarmFile(await fetchFile(gh, meta));
       $('#cloud-dialog').close();
       showOverlay(meta, geojson);
+    } else if (btn.dataset.act === 'rename') {
+      const typed = prompt(t('cloud.renamePrompt'), meta.name);
+      if (typed == null) return;
+      const name = cleanName(typed, meta.ext);
+      if (!name) return toast(t('cloud.renameEmpty'), 'error');
+      if (name === meta.name) return;
+      const updated = await renameFile(gh, meta, name, { team_label: session.team_label, operator: session.role === 'admin' ? 'Admin' : '' });
+      cloudFiles = cloudFiles.map((f) => (f.id === meta.id ? updated : f));
+      renderCloud();
+      if (overlay && $('#overlay-name').textContent === t('cloud.showing', { name: meta.name })) $('#overlay-name').textContent = t('cloud.showing', { name });
+      toast(t('cloud.renamed', { name }));
     } else if (btn.dataset.act === 'delete') {
       if (!confirm(t('cloud.deleteConfirm', { name: meta.name }))) return;
       await deleteCloudFile(gh, meta);

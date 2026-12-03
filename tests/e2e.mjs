@@ -544,6 +544,33 @@ try {
   await cap.screenshot({ path: join(SHOTS, '16-celular-nuvem.png') });
   log('painel envia KML; celular recebe aviso, baixa o original e vê no mapa');
 
+  // Renomear no celular → painel vê o nome novo e baixa com ele
+  cap.once('dialog', (d) => d.accept('Pivôs Santa Rita'));
+  await cap.locator('#cloud-list .file-item', { hasText: 'fazenda.kml' }).locator('button[data-act=rename]').click();
+  await cap.waitForFunction(() => document.querySelector('#cloud-list').textContent.includes('Pivôs Santa Rita.kml'));
+  const renamedMeta = JSON.parse(textOf('arcsxd/pivot-scout-data', `files/${kmlMeta.id}.json`));
+  assert.equal(renamedMeta.name, 'Pivôs Santa Rita.kml');
+  assert.equal(renamedMeta.path, kmlMeta.path, 'arquivo em si não muda');
+  assert.ok(repos['arcsxd/pivot-scout-data'].files.get(kmlMeta.path).bytes.equals(kmlBytes));
+  await panel.click('#refresh');
+  await panel.click('#cloud-btn');
+  await panel.waitForFunction(() => document.querySelector('#cloud-list').textContent.includes('Pivôs Santa Rita.kml'), null, { timeout: 15000 });
+  const [dlRenamed] = await Promise.all([
+    panel.waitForEvent('download'),
+    panel.locator('#cloud-list .file-item', { hasText: 'Pivôs Santa Rita.kml' }).locator('button[data-act=download]').click(),
+  ]);
+  assert.equal(dlRenamed.suggestedFilename(), 'Pivôs Santa Rita.kml');
+  assert.ok((await readFile(await dlRenamed.path())).equals(kmlBytes));
+  // Renomear no painel sem extensão: mantém .kmz
+  panel.once('dialog', (d) => d.accept('Projeto Santa Paula'));
+  await panel.locator('#cloud-list .file-item', { hasText: 'fazenda.kmz' }).locator('button[data-act=rename]').click();
+  await panel.waitForFunction(() => document.querySelector('#cloud-list').textContent.includes('Projeto Santa Paula.kmz'));
+  await panel.screenshot({ path: join(SHOTS, '17-painel-renomeado.png') });
+  await panel.click('#cloud-x');
+  await cap.click('#cloud-refresh');
+  await cap.waitForFunction(() => document.querySelector('#cloud-list').textContent.includes('Projeto Santa Paula.kmz'), null, { timeout: 15000 });
+  log('renomear no celular e no painel: nome novo aparece nos dois e no download; extensão mantida');
+
   // Sem internet: fila no celular
   await phone.setOffline(true);
   await cap.setInputFiles('#cloud-file', { name: 'talhao-norte.kml', mimeType: 'application/vnd.google-earth.kml+xml', buffer: kmlBytes });

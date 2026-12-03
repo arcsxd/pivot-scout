@@ -12,4 +12,4 @@ export const ACC_OK = 10;
 export const POINT_TTL_MS = 24 * 60 * 60 * 1000;
 
 // Versão mostrada no app e no painel. Ao publicar, aumente aqui E em sw.js (VERSION).
-export const APP_VERSION = 'v11';
+export const APP_VERSION = 'v12';

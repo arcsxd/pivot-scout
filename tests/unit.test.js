@@ -103,3 +103,16 @@ test('ponto expira 24 h depois de chegar na nuvem', () => {
   // Pontos antigos sem uploaded_at usam a hora da captura.
   assert.equal(expiresAt({ captured_at: '2026-11-26T08:00:00Z' }), Date.parse('2026-11-27T08:00:00Z'));
 });
+
+// ---------- Nuvem: renomear ----------
+import { cleanName } from '../js/cloud.js';
+
+test('cleanName mantém a extensão e limpa caracteres inválidos', () => {
+  assert.equal(cleanName('Pivôs Santa Rita', 'kml'), 'Pivôs Santa Rita.kml');
+  assert.equal(cleanName('  talhão  norte.kmz ', 'kmz'), 'talhão norte.kmz');
+  assert.equal(cleanName('area.kml', 'kmz'), 'area.kmz');
+  assert.equal(cleanName('a/b\\c:d*?.KML', 'kml'), 'a b c d .KML');
+  assert.equal(cleanName('   ', 'kml'), null);
+  assert.equal(cleanName('x'.repeat(200), 'kml').length, 120);
+  assert.ok(cleanName('x'.repeat(200), 'kml').endsWith('.kml'));
+});

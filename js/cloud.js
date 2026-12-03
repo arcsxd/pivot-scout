@@ -75,6 +75,37 @@ export async function listFiles(gh) {
   return { files: metas.sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at)) };
 }
 
+/**
+ * Limpa o nome digitado e garante a extensão certa.
+ * Retorna null se ficar vazio.
+ */
+export function cleanName(input, ext) {
+  let name = String(input || '')
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!name) return null;
+  if (!new RegExp(`\\.${ext}$`, 'i').test(name)) name = `${name.replace(/\.(kml|kmz)$/i, '')}.${ext}`;
+  return name.length > 120 ? `${name.slice(0, 120 - ext.length - 1)}.${ext}` : name;
+}
+
+/** Renomeia (só o nome mostrado e usado no download; o arquivo não muda). */
+export async function renameFile(gh, meta, newName, who) {
+  const path = `files/${meta.id}.json`;
+  const cur = await gh.getJSON(path);
+  if (!cur) throw Object.assign(new Error('Not Found'), { status: 404 });
+  const updated = {
+    ...cur.data,
+    name: newName,
+    renamed_at: new Date().toISOString(),
+    renamed_by: [who.operator, who.team_label].filter(Boolean).join(' · '),
+  };
+  const sha = await gh.putJSON(path, updated, `Nuvem: renomeia ${cur.data.name} para ${newName}`, cur.sha);
+  const out = { ...updated, _sha: sha };
+  metaCache.set(sha, out);
+  return out;
+}
+
 /** Baixa o arquivo original como File (com o nome original). */
 export async function fetchFile(gh, meta) {
   const blob = await gh.getRawBlob(meta.path);
