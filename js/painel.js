@@ -6,6 +6,8 @@ import { accuracyLevel, formatAccuracy, pointAccClass, pointAccText } from './ge
 import { formatLatLng, toGeoJSON, toKML } from './export.js';
 import { loginWithCode, loginAdmin, dataRepo } from './auth.js';
 import { readFarmFile, farmLabel } from './kml.js';
+import { validateFile, uploadFile, listFiles, fetchFile, deleteFile as deleteCloudFile, saveToDevice, newCloudId } from './cloud.js';
+import { fileItemHtml } from './cloudui.js';
 import { heartbeat, newDeviceId, platform } from './presence.js';
 import { isExpired, lifeLeft, formatRemaining } from './expiry.js';
 
@@ -218,6 +220,7 @@ async function load({ silent = false } = {}) {
     const sig = [...entries, ...farmEntries].map((e) => e.sha).sort().join(',');
     if (sig === lastSig) {
       renderLive();
+      refreshCloud(true);
       return;
     }
     const firstLoad = lastSig === null;
@@ -256,6 +259,7 @@ async function load({ silent = false } = {}) {
     render();
     if (arrived.length) announce(arrived);
     cleanupExpired();
+    refreshCloud(!firstLoad);
   } catch (e) {
     if (e?.status === 401 || e?.status === 403 || !silent) {
       if (!silent) $('#rows').innerHTML = '';
@@ -267,6 +271,155 @@ async function load({ silent = false } = {}) {
     renderLive();
   }
 }
+
+// ---------- Nuvem de arquivos ----------
+let cloudFiles = [];
+let cloudKnown = null;
+const cloudNew = new Set();
+const myUploads = new Set();
+let cloudLoading = false;
+let overlay = null;
+
+function renderCloud() {
+  $('#cloud-count').textContent = cloudFiles.length;
+  $('#cloud-list').innerHTML = cloudFiles.length
+    ? cloudFiles.map((m, i) => fileItemHtml(m, { isNew: cloudNew.has(m.id), i })).join('')
+    : `<li class="file-empty">${escapeHtml(t('cloud.empty'))}</li>`;
+}
+
+async function refreshCloud(announceNew) {
+  if (!gh || cloudLoading) return;
+  cloudLoading = true;
+  try {
+    const { files, expired } = await listFiles(gh);
+    if (cloudKnown && announceNew) {
+      const arrived = files.filter((f) => !cloudKnown.has(f.id) && !myUploads.has(f.id));
+      for (const f of arrived) cloudNew.add(f.id);
+      if (arrived.length) announceFiles(arrived);
+    }
+    cloudKnown = new Set(files.map((f) => f.id));
+    const changed = files.map((f) => f.id).join() !== cloudFiles.map((f) => f.id).join();
+    cloudFiles = files;
+    if (changed || !$('#cloud-list').children.length) renderCloud();
+    else $('#cloud-count').textContent = files.length;
+    // Arquivos com mais de 24 h: apaga (a tarefa agendada do repo também apaga).
+    for (const m of expired) deleteCloudFile(gh, m).catch(() => {});
+  } catch (e) {
+    console.warn('nuvem', e);
+  } finally {
+    cloudLoading = false;
+  }
+}
+
+function announceFiles(list) {
+  const f = list[0];
+  const who = [f.operator, f.team_label].filter(Boolean).join(' · ');
+  toast(`${t('cloud.new', { name: f.name })}${who ? ` (${who})` : ''}`);
+  if (soundEnabled()) chime();
+  if (document.visibilityState !== 'visible' || !document.hasFocus()) setUnseen(unseen + list.length);
+  if (notifyEnabled() && (document.visibilityState !== 'visible' || !document.hasFocus())) {
+    for (const m of list.slice(0, 3)) {
+      showNotification(t('cloud.new', { name: m.name }), [m.from === 'painel' ? t('cloud.fromPanel') : t('cloud.fromPhone'), m.operator, m.team_label].filter(Boolean).join(' · '), {
+        tag: `ps-file-${m.id}`,
+        onClick: () => $('#cloud-dialog').showModal(),
+      });
+    }
+  }
+}
+
+function showOverlay(meta, geojson) {
+  if (!map) return;
+  overlay?.remove();
+  overlay = L.geoJSON(geojson, {
+    style: { color: '#06b6d4', weight: 3, dashArray: '6 6', fillColor: '#06b6d4', fillOpacity: 0.12 },
+    pointToLayer: (_, ll) => L.circleMarker(ll, { radius: 7, color: '#ffffff', weight: 2, fillColor: '#06b6d4', fillOpacity: 1 }),
+    onEachFeature: (f, l) => f.properties?.name && l.bindTooltip(f.properties.name, { sticky: true }),
+  }).addTo(map);
+  const b = overlay.getBounds();
+  if (b.isValid()) map.flyToBounds(b.pad(0.15), { duration: 0.8, maxZoom: 18 });
+  $('#overlay-name').textContent = t('cloud.showing', { name: meta.name });
+  $('#overlay-chip').hidden = false;
+}
+$('#overlay-close').addEventListener('click', () => {
+  overlay?.remove();
+  overlay = null;
+  $('#overlay-chip').hidden = true;
+});
+
+$('#cloud-btn').addEventListener('click', () => {
+  $('#cloud-err').textContent = '';
+  renderCloud();
+  $('#cloud-dialog').showModal();
+  refreshCloud(true);
+});
+$('#cloud-x').addEventListener('click', () => $('#cloud-dialog').close());
+$('#cloud-upload').addEventListener('click', () => $('#cloud-file').click());
+$('#cloud-file').addEventListener('change', async (e) => {
+  const list = [...(e.target.files || [])];
+  e.target.value = '';
+  const err = $('#cloud-err');
+  const btn = $('#cloud-upload');
+  err.textContent = '';
+  busy++;
+  btn.disabled = true;
+  btn.lastElementChild.textContent = t('cloud.uploading');
+  try {
+    for (const file of list) {
+      try {
+        await validateFile(file);
+      } catch (e2) {
+        err.textContent = `${file.name}: ${t(e2.message)}`;
+        continue;
+      }
+      const id = newCloudId();
+      myUploads.add(id);
+      const meta = await uploadFile(gh, { id, file, who: { team_label: session.team_label, operator: session.role === 'admin' ? 'Admin' : '' }, from: 'painel' });
+      cloudFiles = [meta, ...cloudFiles];
+      cloudKnown?.add(meta.id);
+      renderCloud();
+      toast(t('cloud.sent'));
+    }
+  } catch (e2) {
+    handleError(e2);
+  } finally {
+    busy--;
+    btn.disabled = false;
+    btn.lastElementChild.textContent = t('cloud.upload');
+  }
+});
+
+$('#cloud-list').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const li = btn.closest('li');
+  const meta = cloudFiles.find((f) => f.id === li.dataset.id);
+  if (!meta) return;
+  cloudNew.delete(meta.id);
+  btn.disabled = true;
+  busy++;
+  try {
+    if (btn.dataset.act === 'download') {
+      saveToDevice(await fetchFile(gh, meta));
+      toast(t('cloud.downloaded', { name: meta.name }));
+    } else if (btn.dataset.act === 'view') {
+      const { geojson } = await readFarmFile(await fetchFile(gh, meta));
+      $('#cloud-dialog').close();
+      showOverlay(meta, geojson);
+    } else if (btn.dataset.act === 'delete') {
+      if (!confirm(t('cloud.deleteConfirm', { name: meta.name }))) return;
+      await deleteCloudFile(gh, meta);
+      li.classList.add('removing');
+      cloudFiles = cloudFiles.filter((f) => f.id !== meta.id);
+      setTimeout(renderCloud, 300);
+    }
+  } catch (e2) {
+    if (e2.status) handleError(e2);
+    else $('#cloud-err').textContent = e2.message || String(e2);
+  } finally {
+    busy--;
+    btn.disabled = false;
+  }
+});
 
 // ---------- Limpeza de 24 h ----------
 // A tarefa agendada do GitHub (repo de dados) apaga os pontos vencidos a cada hora.

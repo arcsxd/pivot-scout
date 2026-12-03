@@ -3,6 +3,9 @@ import { applyI18n, bindLangToggle, t } from './i18n.js';
 import { $, compressImage, copyText, escapeHtml, formatDate, registerSW, toast } from './ui.js';
 import { watchPosition, accuracyLevel, formatAccuracy, pointAccClass, pointAccText } from './geo.js';
 import { openPicker } from './mappick.js';
+import { validateFile, uploadFile, listFiles, fetchFile, deleteFile as deleteCloudFile, saveToDevice, newCloudId } from './cloud.js';
+import { fileItemHtml } from './cloudui.js';
+import { readFarmFile } from './kml.js';
 import { formatLatLng } from './export.js';
 import { kvGet, kvSet, kvDel, putPoint, getPoints, deletePoint } from './store.js';
 import { loginWithCode, dataRepo } from './auth.js';
@@ -94,6 +97,8 @@ function showApp() {
   renderList();
   trySync();
   startHeartbeat();
+  renderCloud();
+  sendCloudOutbox().then(() => refreshCloud({ announce: false }));
 }
 
 // ---------- Presença (admin vê quem está online) ----------
@@ -295,19 +300,177 @@ $('#map-btn').addEventListener('click', async () => {
     gps: () => current,
     farms: farms || (await kvGet('farms')) || [],
     points,
-    onPick: (lat, lng) => {
-      frozen = { lat, lng, accuracy: null, altitude: null, timestamp: Date.now(), source: 'map' };
-      $('#cap-coord').textContent = formatLatLng(lat, lng);
-      const badge = $('#cap-acc');
-      badge.textContent = t('map.badge');
-      badge.className = 'badge info';
-      $('#cap-source').textContent = t('map.source');
-      $('#name-err').textContent = '';
-      $('#sheet').showModal();
-      $('#name').focus();
-    },
+    onPick: (lat, lng) => pickFromMap(lat, lng),
   });
 });
+
+function pickFromMap(lat, lng) {
+  frozen = { lat, lng, accuracy: null, altitude: null, timestamp: Date.now(), source: 'map' };
+  $('#cap-coord').textContent = formatLatLng(lat, lng);
+  const badge = $('#cap-acc');
+  badge.textContent = t('map.badge');
+  badge.className = 'badge info';
+  $('#cap-source').textContent = t('map.source');
+  $('#name-err').textContent = '';
+  $('#sheet').showModal();
+  $('#name').focus();
+}
+
+// ---------- Nuvem de arquivos ----------
+// Fila local: arquivos escolhidos sem internet ficam no celular até enviar.
+const CLOUD_OUTBOX = 'cloud_outbox';
+let cloudFiles = []; // da nuvem
+let cloudKnown = null; // ids já vistos (para avisar arquivos novos)
+const cloudNew = new Set();
+let cloudBusy = false;
+
+const canShareFiles = () => {
+  try {
+    return !!navigator.canShare?.({ files: [new File(['x'], 'a.kml', { type: 'application/vnd.google-earth.kml+xml' })] });
+  } catch {
+    return false;
+  }
+};
+
+async function renderCloud() {
+  const queued = (await kvGet(CLOUD_OUTBOX)) || [];
+  const share = canShareFiles();
+  const html = [
+    ...queued.map((q, i) => fileItemHtml({ id: q.id, name: q.name, size: q.size, ext: q.ext, from: 'celular', team_label: session?.team_label, operator: session?.operator }, { queued: true, i })),
+    ...cloudFiles.map((m, i) => fileItemHtml(m, { canShare: share, isNew: cloudNew.has(m.id), i: i + queued.length })),
+  ];
+  $('#cloud-list').innerHTML = html.length ? html.join('') : `<li class="file-empty">${escapeHtml(t('cloud.empty'))}</li>`;
+}
+
+async function refreshCloud({ announce = true } = {}) {
+  if (!session) return;
+  if (!navigator.onLine) {
+    $('#cloud-err').textContent = t('cloud.offline');
+    return renderCloud();
+  }
+  $('#cloud-err').textContent = '';
+  try {
+    const { files } = await listFiles(dataRepo(session.data_token));
+    const ids = new Set(files.map((f) => f.id));
+    if (cloudKnown && announce) {
+      const arrived = files.filter((f) => !cloudKnown.has(f.id) && f.device !== deviceIdSafe());
+      for (const f of arrived) cloudNew.add(f.id);
+      if (arrived.length) {
+        toast(t('cloud.new', { name: arrived[0].name }));
+        vibrate([15, 30, 15]);
+      }
+    }
+    cloudKnown = ids;
+    cloudFiles = files;
+  } catch (e) {
+    $('#cloud-err').textContent = t('sync.error') + e.message;
+  }
+  renderCloud();
+}
+
+const deviceIdSafe = () => deviceId || '';
+
+/** Envia o que estiver na fila da nuvem. */
+async function sendCloudOutbox() {
+  if (!session || !navigator.onLine || cloudBusy) return 0;
+  const queued = (await kvGet(CLOUD_OUTBOX)) || [];
+  if (!queued.length) return 0;
+  cloudBusy = true;
+  let sent = 0;
+  try {
+    const gh = dataRepo(session.data_token);
+    for (const q of [...queued]) {
+      const file = new File([q.blob], q.name);
+      const meta = await uploadFile(gh, { id: q.id, file, who: session, from: 'celular' });
+      cloudFiles = [{ ...meta, device: deviceIdSafe() }, ...cloudFiles.filter((f) => f.id !== meta.id)];
+      cloudKnown?.add(meta.id);
+      const rest = ((await kvGet(CLOUD_OUTBOX)) || []).filter((x) => x.id !== q.id);
+      await kvSet(CLOUD_OUTBOX, rest);
+      sent++;
+    }
+  } catch (e) {
+    $('#cloud-err').textContent = t('sync.error') + e.message;
+  } finally {
+    cloudBusy = false;
+  }
+  if (sent) renderCloud();
+  return sent;
+}
+
+$('#cloud-upload').addEventListener('click', () => $('#cloud-file').click());
+$('#cloud-refresh').addEventListener('click', () => refreshCloud());
+$('#cloud-file').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  const err = $('#cloud-err');
+  const btn = $('#cloud-upload');
+  err.textContent = '';
+  try {
+    await validateFile(file);
+  } catch (e2) {
+    err.textContent = t(e2.message);
+    return;
+  }
+  btn.disabled = true;
+  btn.lastElementChild.textContent = t('cloud.uploading');
+  try {
+    const q = { id: newCloudId(), name: file.name, size: file.size, ext: file.name.split('.').pop().toLowerCase(), blob: file, created_at: new Date().toISOString() };
+    await kvSet(CLOUD_OUTBOX, [q, ...((await kvGet(CLOUD_OUTBOX)) || [])]);
+    await renderCloud();
+    const sent = await sendCloudOutbox();
+    if (sent) {
+      showSuccess(t('cloud.sent'));
+      vibrate([20, 40, 20]);
+    } else toast(t('cloud.queued'));
+  } finally {
+    btn.disabled = false;
+    btn.lastElementChild.textContent = t('cloud.upload');
+  }
+});
+
+$('#cloud-list').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const li = btn.closest('li');
+  const meta = cloudFiles.find((f) => f.id === li.dataset.id);
+  if (!meta) return;
+  cloudNew.delete(meta.id);
+  const gh = dataRepo(session.data_token);
+  btn.disabled = true;
+  try {
+    if (btn.dataset.act === 'download') {
+      saveToDevice(await fetchFile(gh, meta));
+      toast(t('cloud.downloaded', { name: meta.name }));
+    } else if (btn.dataset.act === 'share') {
+      const file = await fetchFile(gh, meta);
+      await navigator.share({ files: [file], title: meta.name }).catch(() => {});
+    } else if (btn.dataset.act === 'view') {
+      const { geojson } = await readFarmFile(await fetchFile(gh, meta));
+      openPicker({
+        gps: () => current,
+        farms: (await kvGet('farms')) || [],
+        points: (await getPoints()).map((p) => ({ lat: p.lat, lng: p.lng, name: p.name })),
+        overlay: { name: meta.name, geojson },
+        onPick: (lat, lng) => pickFromMap(lat, lng),
+      });
+    } else if (btn.dataset.act === 'delete') {
+      if (!confirm(t('cloud.deleteConfirm', { name: meta.name }))) return;
+      await deleteCloudFile(gh, meta);
+      li.classList.add('removing');
+      cloudFiles = cloudFiles.filter((f) => f.id !== meta.id);
+      setTimeout(renderCloud, 300);
+    }
+  } catch (e2) {
+    $('#cloud-err').textContent = t('sync.error') + (e2.message || e2);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+setInterval(() => {
+  if (session && document.visibilityState === 'visible') refreshCloud();
+}, 60000);
 
 // ---------- Foto ----------
 $('#photo-btn').addEventListener('click', () => $('#photo').click());
@@ -486,6 +649,7 @@ $('#points').addEventListener('click', async (e) => {
 // ---------- Sincronização ----------
 async function trySync(manual = false) {
   if (!session) return;
+  sendCloudOutbox().then((n) => (n || manual) && refreshCloud());
   const msg = $('#sync-msg');
   const pending = (await getPoints()).filter((p) => !p.synced).length;
   if (!pending) {

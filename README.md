@@ -68,13 +68,24 @@ O botão **Mapa** na barra inferior abre um mapa de satélite em tela cheia, com
 
 Esses pontos são salvos com `source: "map"` e sem precisão de GPS. No app, no painel e nas exportações eles aparecem com o selo **Mapa**. O mapa de satélite precisa de internet.
 
+## Nuvem de arquivos (KML/KMZ)
+
+Uma nuvem de arquivos KML/KMZ compartilhada entre o celular e o painel do PC.
+- **Onde fica:** no celular, no cartão **Nuvem de arquivos** (abaixo de "Meus pontos"). No painel, no botão **Nuvem de arquivos** da barra.
+- **Enviar:** de qualquer um dos dois. Só `.kml` e `.kmz`, até 25 MB, e o arquivo precisa abrir como KML. No celular sem internet, o arquivo fica **Na fila** e sobe sozinho quando a conexão volta.
+- **Baixar:** baixa o **arquivo original**, sem alteração. No celular também dá para **Compartilhar**, por exemplo com o Google Earth ou o WhatsApp.
+- **Ver no mapa:** mostra o KML por cima do mapa (tracejado azul), sem importar como fazenda. No celular abre no mapa de marcar pontos.
+- **Avisos:** um arquivo novo gera aviso no celular e no painel (com som e notificação do sistema no painel), dizendo quem enviou.
+- **Validade:** cada arquivo é apagado 24 h depois do envio, pela tarefa agendada do repo de dados e pelo painel.
+- **Como é guardado:** no repo de dados, em `files/<id>.kml|kmz` (o arquivo) + `files/<id>.json` (nome, tamanho, quem enviou, `uploaded_at`).
+
 ## Copiar coordenada
 
 Clique (ou toque) em qualquer `lat, long`: na tabela, no balão do mapa, na lista do celular ou na posição atual do GPS. A coordenada é copiada no formato `-15.780123, -47.929234`.
 
 ## Pontos apagam sozinhos em 24 h
 
-Cada ponto (e a foto) é apagado **24 h depois de chegar na nuvem** (`uploaded_at`). Um ponto capturado sem sinal ainda fica 24 h visível depois de enviado.
+Cada ponto (e a foto), assim como cada arquivo da nuvem, é apagado **24 h depois de chegar na nuvem** (`uploaded_at`). Um ponto capturado sem sinal ainda fica 24 h visível depois de enviado.
 
 - **No repo de dados**, uma tarefa agendada do GitHub Actions roda a cada hora e apaga os pontos vencidos. Os arquivos ficam em `tools/data-repo/` e precisam ser copiados para o `pivot-scout-data`:
   - `.github/workflows/apagar-24h.yml`

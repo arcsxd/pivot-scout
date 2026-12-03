@@ -1,6 +1,6 @@
 // Service worker: deixa o app abrir sem internet.
 // Ao publicar mudanças, aumente VERSION para os celulares pegarem a versão nova.
-const VERSION = 'ps-v8';
+const VERSION = 'ps-v9';
 const SHELL = [
   './',
   'index.html',
@@ -18,6 +18,8 @@ const SHELL = [
   'js/adminlib.js',
   'js/auth.js',
   'js/capture.js',
+  'js/cloud.js',
+  'js/cloudui.js',
   'js/config.js',
   'js/crypto.js',
   'js/export.js',

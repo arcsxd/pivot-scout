@@ -480,6 +480,96 @@ try {
   assert.equal((await panel.locator('#rows tr', { hasText: 'Pivot 20' }).locator('td').nth(4).textContent()).trim(), 'Mapa');
   log('celular: ponto marcado pelo mapa salvo com origem "mapa" e aparece no painel');
 
+  // ---------- Nuvem de arquivos ----------
+  const dataRepoFiles = () => [...repos['arcsxd/pivot-scout-data'].files.keys()].filter((k) => k.startsWith('files/'));
+  const kmzBytes = await readFile(join(ROOT, 'tests/fixtures/fazenda.kmz'));
+  const kmlBytes = await readFile(join(ROOT, 'tests/fixtures/fazenda.kml'));
+
+  // Tipo errado é recusado
+  await cap.setInputFiles('#cloud-file', join(ROOT, 'icons/icon.svg'));
+  await cap.waitForFunction(() => document.querySelector('#cloud-err').textContent.includes('.kml'));
+  assert.equal(dataRepoFiles().length, 0);
+
+  // Celular envia KMZ
+  await cap.setInputFiles('#cloud-file', join(ROOT, 'tests/fixtures/fazenda.kmz'));
+  await cap.waitForFunction(() => document.querySelector('#cloud-list').textContent.includes('fazenda.kmz') && !document.querySelector('#cloud-list').textContent.includes('Na fila'), null, { timeout: 20000 });
+  assert.equal(dataRepoFiles().length, 2);
+  const kmzPath = dataRepoFiles().find((k) => k.endsWith('.kmz'));
+  assert.ok(repos['arcsxd/pivot-scout-data'].files.get(kmzPath).bytes.equals(kmzBytes), 'arquivo original guardado sem alteração');
+  const kmzMeta = JSON.parse(textOf('arcsxd/pivot-scout-data', kmzPath.replace('.kmz', '.json')));
+  assert.equal(kmzMeta.from, 'celular');
+  assert.equal(kmzMeta.operator, 'João');
+  log('celular envia KMZ para a nuvem (arquivo original guardado)');
+
+  // Painel recebe, avisa, baixa e mostra no mapa
+  await panel.waitForFunction(() => document.querySelector('#cloud-count').textContent === '1', null, { timeout: 25000 });
+  await panel.waitForFunction(() => document.querySelector('#toast').textContent.includes('Novo arquivo na nuvem: fazenda.kmz'));
+  assert.match(await panel.textContent('#toast'), /João/);
+  await panel.click('#cloud-btn');
+  await panel.waitForSelector('#cloud-dialog[open] .file-item');
+  const [dlKmz] = await Promise.all([panel.waitForEvent('download'), panel.click('#cloud-list .file-item button[data-act=download]')]);
+  assert.equal(dlKmz.suggestedFilename(), 'fazenda.kmz');
+  assert.ok((await readFile(await dlKmz.path())).equals(kmzBytes), 'download no PC igual ao enviado');
+  await panel.screenshot({ path: join(SHOTS, '13-painel-nuvem.png') });
+  await panel.click('#cloud-list .file-item button[data-act=view]');
+  await panel.waitForSelector('#overlay-chip:not([hidden])');
+  assert.match(await panel.textContent('#overlay-name'), /fazenda\.kmz/);
+  await panel.screenshot({ path: join(SHOTS, '14-painel-kml-no-mapa.png') });
+  await panel.click('#overlay-close');
+  log('painel recebe o arquivo com aviso, baixa o original e mostra no mapa');
+
+  // Painel envia KML; celular recebe e baixa
+  await panel.click('#cloud-btn');
+  await panel.setInputFiles('#cloud-file', join(ROOT, 'tests/fixtures/fazenda.kml'));
+  await panel.waitForFunction(() => document.querySelector('#cloud-count').textContent === '2', null, { timeout: 20000 });
+  await panel.click('#cloud-x');
+  const kmlMeta = dataRepoFiles().filter((k) => k.endsWith('.json')).map((k) => JSON.parse(textOf('arcsxd/pivot-scout-data', k))).find((m) => m.ext === 'kml');
+  assert.equal(kmlMeta.from, 'painel');
+  await cap.click('#cloud-refresh');
+  await cap.waitForFunction(() => document.querySelector('#toast').textContent.includes('Novo arquivo na nuvem: fazenda.kml'), null, { timeout: 15000 });
+  const kmlItem = cap.locator('#cloud-list .file-item', { hasText: 'fazenda.kml' });
+  assert.match(await kmlItem.textContent(), /PC/);
+  const [dlKml] = await Promise.all([cap.waitForEvent('download'), kmlItem.locator('button[data-act=download]').click()]);
+  assert.equal(dlKml.suggestedFilename(), 'fazenda.kml');
+  assert.ok((await readFile(await dlKml.path())).equals(kmlBytes), 'download no celular igual ao enviado');
+  await kmlItem.locator('button[data-act=view]').click();
+  await cap.waitForSelector('#map-picker[open] #pick-overlay:not([hidden])');
+  assert.equal(await cap.textContent('#pick-overlay-name'), 'fazenda.kml');
+  await cap.screenshot({ path: join(SHOTS, '15-celular-kml-no-mapa.png') });
+  await cap.click('#pick-close');
+  await cap.locator('.cloud-card').scrollIntoViewIfNeeded();
+  await cap.screenshot({ path: join(SHOTS, '16-celular-nuvem.png') });
+  log('painel envia KML; celular recebe aviso, baixa o original e vê no mapa');
+
+  // Sem internet: fila no celular
+  await phone.setOffline(true);
+  await cap.setInputFiles('#cloud-file', { name: 'talhao-norte.kml', mimeType: 'application/vnd.google-earth.kml+xml', buffer: kmlBytes });
+  await cap.waitForFunction(() => document.querySelector('#cloud-list').textContent.includes('Na fila'));
+  assert.equal(dataRepoFiles().length, 4);
+  await phone.setOffline(false);
+  await cap.waitForFunction(() => !document.querySelector('#cloud-list').textContent.includes('Na fila'), null, { timeout: 20000 });
+  assert.equal(dataRepoFiles().length, 6);
+  log('sem internet o arquivo fica na fila e sobe quando a conexão volta');
+
+  // Apagar e validade de 24 h
+  await panel.waitForFunction(() => document.querySelector('#cloud-count').textContent === '3', null, { timeout: 25000 });
+  await panel.click('#cloud-btn');
+  panel.once('dialog', (d) => d.accept());
+  await panel.locator('#cloud-list .file-item', { hasText: 'talhao-norte.kml' }).locator('button[data-act=delete]').click();
+  await panel.waitForFunction(() => document.querySelector('#cloud-count').textContent === '2');
+  assert.equal(dataRepoFiles().length, 4);
+  await panel.click('#cloud-x');
+  const dataR = repos['arcsxd/pivot-scout-data'];
+  const oldMetaPath = kmzPath.replace('.kmz', '.json');
+  const oldMeta = JSON.parse(textOf('arcsxd/pivot-scout-data', oldMetaPath));
+  oldMeta.uploaded_at = new Date(Date.now() - 25 * 3600 * 1000).toISOString();
+  dataR.files.set(oldMetaPath, { bytes: Buffer.from(JSON.stringify(oldMeta)), sha: newSha() });
+  await panel.click('#refresh');
+  await panel.waitForFunction(() => document.querySelector('#cloud-count').textContent === '1', null, { timeout: 15000 });
+  for (let i = 0; i < 50 && dataR.files.has(kmzPath); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.ok(!dataR.files.has(kmzPath) && !dataR.files.has(oldMetaPath), 'arquivo vencido apagado');
+  log('apagar remove da nuvem; arquivo com mais de 24 h some e é apagado');
+
   // ---------- Admin: quem está online ----------
   const presenceFiles = () => [...(repos['arcsxd/pivot-scout-data'].branches.presence?.keys() || [])].filter((k) => k.startsWith('presence/'));
   assert.ok(presenceFiles().length >= 2, 'celular e painel mandam sinal de vida: ' + presenceFiles());

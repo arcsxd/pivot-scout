@@ -1,5 +1,6 @@
 // Remove pontos com mais de 24 h desde que chegaram na nuvem (uploaded_at),
 // ou desde a captura para pontos antigos sem esse campo. Remove a foto junto.
+// Também apaga os arquivos da nuvem (files/) 24 h depois do envio.
 // Deixa as remoções no índice do git (git rm); o workflow faz o commit.
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -26,6 +27,26 @@ if (existsSync(dir)) {
     if (existsSync(photo)) paths.push(photo);
     execFileSync('git', ['rm', '-q', '--', ...paths]);
     gone.push(rec.name || rec.id);
+  }
+}
+
+// Nuvem de arquivos: files/<id>.json (dados) + files/<id>.kml|kmz (arquivo).
+if (existsSync('files')) {
+  for (const file of readdirSync('files')) {
+    if (!file.endsWith('.json')) continue;
+    const path = `files/${file}`;
+    let meta;
+    try {
+      meta = JSON.parse(readFileSync(path, 'utf8'));
+    } catch {
+      continue;
+    }
+    const base = Date.parse(meta.uploaded_at);
+    if (!Number.isFinite(base) || now < base + TTL_MS) continue;
+    const paths = [path];
+    if (meta.path && existsSync(meta.path)) paths.push(meta.path);
+    execFileSync('git', ['rm', '-q', '--', ...paths]);
+    gone.push(`arquivo ${meta.name || meta.id}`);
   }
 }
 

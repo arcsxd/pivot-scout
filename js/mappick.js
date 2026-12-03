@@ -28,6 +28,7 @@ let map;
 let youLayer;
 let farmLayer;
 let pointLayer;
+let overlayLayer;
 let getGps = () => null;
 let onPick = () => {};
 
@@ -46,6 +47,7 @@ function initMap(L) {
   farmLayer = L.layerGroup().addTo(map);
   pointLayer = L.layerGroup().addTo(map);
   youLayer = L.layerGroup().addTo(map);
+  overlayLayer = L.layerGroup().addTo(map);
 
   // Tocar no mapa leva aquele lugar para baixo do alfinete.
   map.on('click', (e) => map.panTo(e.latlng));
@@ -78,7 +80,8 @@ function renderYou() {
 
 /**
  * Abre o seletor.
- * opts: { gps: () => posição atual|null, farms: [{name, geojson}], points: [{lat,lng,name}], onPick(lat, lng) }
+ * opts: { gps: () => posição atual|null, farms: [{name, geojson}], points: [{lat,lng,name}],
+ *         overlay?: {name, geojson} (KML da nuvem, só para ver), onPick(lat, lng) }
  */
 export async function openPicker(opts) {
   getGps = opts.gps;
@@ -110,9 +113,21 @@ export async function openPicker(opts) {
   }
   renderYou();
 
-  // Centraliza: GPS > fazendas > último ponto > Brasil.
+  overlayLayer.clearLayers();
+  if (opts.overlay) {
+    L.geoJSON(opts.overlay.geojson, {
+      style: { color: '#06b6d4', weight: 3, dashArray: '6 6', fillColor: '#06b6d4', fillOpacity: 0.12 },
+      pointToLayer: (_, ll) => L.circleMarker(ll, { radius: 7, color: '#ffffff', weight: 2, fillColor: '#06b6d4', fillOpacity: 1 }),
+      onEachFeature: (f, l) => f.properties?.name && l.bindTooltip(f.properties.name),
+    }).addTo(overlayLayer);
+  }
+  $('#pick-overlay').hidden = !opts.overlay;
+  if (opts.overlay) $('#pick-overlay-name').textContent = opts.overlay.name;
+
+  // Centraliza: KML aberto > GPS > fazendas > último ponto > Brasil.
   const gps = getGps();
-  if (gps) map.setView([gps.lat, gps.lng], 17, { animate: false });
+  if (opts.overlay && overlayLayer.getLayers().length) map.fitBounds(L.featureGroup(overlayLayer.getLayers()).getBounds().pad(0.15), { animate: false, maxZoom: 18 });
+  else if (gps) map.setView([gps.lat, gps.lng], 17, { animate: false });
   else if (farmLayer.getLayers().length) map.fitBounds(L.featureGroup(farmLayer.getLayers()).getBounds().pad(0.1), { animate: false });
   else if (opts.points?.length) map.setView([opts.points[0].lat, opts.points[0].lng], 16, { animate: false });
   renderReadout();

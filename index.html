@@ -83,6 +83,20 @@
       </div>
       <ul id="points" class="point-list"></ul>
 
+      <section class="card cloud-card reveal" style="--i:2">
+        <div class="card-head">
+          <h2><svg class="i"><use href="icons/sprite.svg#cloud"/></svg><span data-i18n="cloud.title">Nuvem de arquivos</span></h2>
+          <button id="cloud-refresh" class="icon-btn small" type="button" data-i18n-title="panel.refresh"><svg class="i"><use href="icons/sprite.svg#refresh"/></svg></button>
+        </div>
+        <p class="muted small-text" data-i18n="cloud.lead"></p>
+        <input id="cloud-file" class="file-hidden" type="file" accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz">
+        <div class="upload-zone">
+          <button id="cloud-upload" class="btn" type="button"><svg class="i"><use href="icons/sprite.svg#upload"/></svg><span data-i18n="cloud.upload">Enviar KML/KMZ</span></button>
+        </div>
+        <p id="cloud-err" class="error" role="alert"></p>
+        <ul id="cloud-list" class="file-list"></ul>
+      </section>
+
       <footer class="foot">
         <span id="team-label" class="badge brand"></span>
         <a href="painel.html" data-i18n="act.panel">Painel do PC</a>
@@ -154,6 +168,7 @@
       <button id="pick-close" class="icon-btn" type="button" data-i18n-title="edit.cancel"><svg class="i"><use href="icons/sprite.svg#x"/></svg></button>
       <span class="pick-hint" data-i18n="map.hint">Arraste o mapa até a ponta do pivot ficar no alfinete</span>
     </div>
+    <div id="pick-overlay" class="overlay-chip pick-overlay" hidden><span class="dot"></span><span id="pick-overlay-name"></span></div>
     <button id="pick-locate" class="icon-btn pick-locate" type="button" data-i18n-title="map.locate"><svg class="i"><use href="icons/sprite.svg#locate"/></svg></button>
     <div class="pick-bottom">
       <div class="eyebrow" data-i18n="map.chosen">Ponto escolhido</div>

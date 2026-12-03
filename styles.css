@@ -566,6 +566,42 @@ body.app-capture { --toast-offset: 84px; background: radial-gradient(120% 60% at
 @keyframes you-pulse { 50% { stroke-width: 7; stroke-opacity: 0.6; } }
 @keyframes picker-in { from { opacity: 0; transform: scale(1.03); } }
 
+/* Nuvem de arquivos */
+.cloud-card { margin-top: 18px; }
+.cloud-card .card-head h2, .dialog-head h2.with-icon { display: flex; align-items: center; gap: 8px; }
+.file-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.file-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  overflow: hidden;
+  animation: rise-in 360ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+.file-item.fresh { animation: drop-in 620ms var(--ease-spring) both; border-color: color-mix(in srgb, var(--info) 45%, var(--line)); }
+.file-item.removing { animation: collapse 320ms var(--ease-in-out) forwards; }
+.file-ico { flex: none; width: 44px; height: 52px; border-radius: 8px 14px 8px 8px; display: grid; place-items: center; font: 800 0.72rem var(--font); letter-spacing: 0.04em; color: #fff; background: var(--brand); box-shadow: inset 0 -10px 0 rgb(0 0 0 / 0.12); }
+.file-ico.kmz { background: var(--accent); }
+.file-body { flex: 1; min-width: 0; }
+.file-name { font-weight: 750; overflow-wrap: anywhere; }
+.file-body .i { width: 13px; height: 13px; vertical-align: -2px; }
+.file-body .life { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--brand); opacity: 0.5; }
+.file-actions { display: flex; gap: 4px; flex: none; flex-wrap: wrap; justify-content: flex-end; max-width: 84px; }
+.file-empty { text-align: center; color: var(--muted); padding: 18px; border: 1.5px dashed var(--line-2); border-radius: var(--r); margin-top: 10px; }
+.upload-zone { display: flex; gap: 8px; }
+.upload-zone .btn, .upload-zone .btn-primary { flex: 1; }
+body.panel .file-actions { max-width: none; }
+#cloud-dialog { width: min(620px, calc(100vw - 32px)); max-height: 86vh; overflow: auto; }
+.overlay-chip { position: absolute; left: 56px; top: 12px; z-index: 800; display: flex; align-items: center; gap: 8px; background: var(--surface); border-radius: 999px; padding: 6px 6px 6px 14px; box-shadow: var(--shadow-2); font-weight: 700; font-size: 0.86rem; animation: pop-in 320ms var(--ease-spring); }
+.pick-overlay { left: 12px; top: calc(max(12px, env(safe-area-inset-top)) + 64px); z-index: 600; position: absolute; }
+.overlay-chip .dot { width: 10px; height: 10px; border-radius: 50%; background: #06b6d4; }
+#map { position: relative; }
+
 /* Flash ao capturar */
 .flash { position: fixed; inset: 0; background: var(--surface); opacity: 0; pointer-events: none; z-index: 2500; }
 .flash.go { animation: flash 420ms ease-out; }

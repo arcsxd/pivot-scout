@@ -52,12 +52,15 @@
           <option value="0" data-i18n="live.off">Desligado</option>
         </select>
         <span class="spacer"></span>
+        <button id="cloud-btn" class="btn small" type="button"><svg class="i"><use href="icons/sprite.svg#cloud"/></svg><span data-i18n="cloud.title">Nuvem de arquivos</span><span id="cloud-count" class="badge info">0</span></button>
         <button id="farms-btn" class="btn small" type="button"><svg class="i"><use href="icons/sprite.svg#layers"/></svg><span data-i18n="farm.title">Fazendas</span><span id="farms-count" class="badge info">0</span></button>
         <button id="export-kml" class="btn small" type="button"><svg class="i"><use href="icons/sprite.svg#download"/></svg><span data-i18n="panel.exportKml">KML</span></button>
         <button id="export-geo" class="btn small" type="button"><svg class="i"><use href="icons/sprite.svg#download"/></svg><span data-i18n="panel.exportGeo">GeoJSON</span></button>
       </div>
       <div class="panel-grid">
-        <div id="map"></div>
+        <div id="map">
+          <div id="overlay-chip" class="overlay-chip" hidden><span class="dot"></span><span id="overlay-name"></span><button id="overlay-close" class="icon-btn small" type="button" data-i18n-title="cloud.hide"><svg class="i"><use href="icons/sprite.svg#x"/></svg></button></div>
+        </div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -104,6 +107,15 @@
     <p id="farm-err" class="error" role="alert"></p>
     <ul id="farm-list" class="list"></ul>
     <div class="row"><button id="farm-close" class="btn" type="button">OK</button></div>
+  </dialog>
+
+  <dialog id="cloud-dialog">
+    <div class="dialog-head"><h2 class="with-icon"><svg class="i"><use href="icons/sprite.svg#cloud"/></svg><span data-i18n="cloud.title">Nuvem de arquivos</span></h2><button id="cloud-x" class="icon-btn" type="button" aria-label="Fechar"><svg class="i"><use href="icons/sprite.svg#x"/></svg></button></div>
+    <p class="muted small-text" data-i18n="cloud.lead"></p>
+    <input id="cloud-file" class="file-hidden" type="file" accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz" multiple>
+    <div class="upload-zone"><button id="cloud-upload" class="btn-primary" type="button"><svg class="i"><use href="icons/sprite.svg#upload"/></svg><span data-i18n="cloud.upload">Enviar KML/KMZ</span></button></div>
+    <p id="cloud-err" class="error" role="alert"></p>
+    <ul id="cloud-list" class="file-list"></ul>
   </dialog>
 
   <dialog id="photo-dialog" class="photo">

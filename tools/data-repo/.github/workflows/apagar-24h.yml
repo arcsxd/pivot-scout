@@ -1,4 +1,4 @@
-# Apaga automaticamente os pontos (e fotos) com mais de 24 h.
+# Apaga automaticamente os pontos (e fotos) e os arquivos da nuvem com mais de 24 h.
 # Este arquivo vive no repositório de dados (pivot-scout-data).
 name: Apagar pontos com mais de 24 h
 
