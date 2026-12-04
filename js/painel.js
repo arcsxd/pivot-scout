@@ -1,6 +1,6 @@
 // Painel do PC: mapa + tabela dos pontos, edição, exportação e limpeza de 24 h.
 import { applyI18n, bindLangToggle, t } from './i18n.js';
-import { $, copyText, download, escapeHtml, formatDate, registerSW, stamp, toast } from './ui.js';
+import { $, bindThemeToggle, copyText, download, escapeHtml, formatDate, registerSW, stamp, toast } from './ui.js';
 import { chime, disableNotify, enableNotify, notifyEnabled, notifyPermission, setSound, showNotification, soundEnabled } from './notify.js';
 import { accuracyLevel, formatAccuracy, pointAccClass, pointAccText } from './geo.js';
 import { formatLatLng, toGeoJSON, toKML } from './export.js';
@@ -903,6 +903,7 @@ bindLangToggle($('#lang'), () => {
   }
 });
 registerSW();
+bindThemeToggle($('#theme-btn'));
 renderNotifyButtons();
 session = loadSession();
 if (session?.data_token) showApp();

@@ -1,6 +1,6 @@
 // Tela do celular: captura da ponta externa do pivot.
 import { applyI18n, bindLangToggle, t } from './i18n.js';
-import { $, compressImage, copyText, escapeHtml, formatDate, registerSW, toast } from './ui.js';
+import { $, bindThemeToggle, compressImage, copyText, escapeHtml, formatDate, registerSW, toast } from './ui.js';
 import { watchPosition, accuracyLevel, formatAccuracy, pointAccClass, pointAccText } from './geo.js';
 import { openPicker } from './mappick.js';
 import { validateFile, uploadFile, listFiles, fetchFile, deleteFile as deleteCloudFile, saveToDevice, newCloudId, cleanName, renameFile } from './cloud.js';
@@ -205,7 +205,7 @@ function renderGPS() {
     $('#lng').textContent = current.lng.toFixed(6);
   }
   renderGauge();
-  const time = current ? new Date(current.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+  const time = current ? new Date(current.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) : '';
   $('#gps-status').textContent = gpsMsg || time;
   $('#capture').disabled = !current;
   $('#capture').classList.toggle('ready', !!current && accuracyLevel(current.accuracy) === 'good');
@@ -716,6 +716,7 @@ bindLangToggle($('#lang'), () => {
   renderList();
 });
 renderNet();
+bindThemeToggle($('#theme-btn'));
 registerSW();
 session = (await kvGet('session')) || null;
 if (session) showApp();

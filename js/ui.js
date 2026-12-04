@@ -111,6 +111,48 @@ export function registerSW() {
   }
 }
 
+// ---------- Tema: automático (segue o aparelho), claro ou escuro ----------
+const THEME_KEY = 'ps-theme';
+const THEME_ICON = { auto: 'contrast', light: 'sun', dark: 'moon' };
+const THEME_LABEL = {
+  pt: { auto: 'Tema: automático (segue o aparelho)', light: 'Tema: claro', dark: 'Tema: escuro' },
+  en: { auto: 'Theme: automatic (follows the device)', light: 'Theme: light', dark: 'Theme: dark' },
+};
+function getTheme() {
+  try {
+    const v = localStorage.getItem(THEME_KEY);
+    return v === 'light' || v === 'dark' ? v : 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+function applyTheme(mode) {
+  if (mode === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = mode;
+}
+/** Liga o botão ☀/☾: automático → claro → escuro. */
+export function bindThemeToggle(btn) {
+  if (!btn) return;
+  const render = () => {
+    const mode = getTheme();
+    btn.querySelector('use')?.setAttribute('href', `icons/sprite.svg#${THEME_ICON[mode]}`);
+    const label = (THEME_LABEL[getLang()] || THEME_LABEL.pt)[mode];
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+    return label;
+  };
+  render();
+  btn.addEventListener('click', () => {
+    const next = { auto: 'light', light: 'dark', dark: 'auto' }[getTheme()];
+    try {
+      if (next === 'auto') localStorage.removeItem(THEME_KEY);
+      else localStorage.setItem(THEME_KEY, next);
+    } catch { /* ok */ }
+    applyTheme(next);
+    toast(render());
+  });
+}
+
 /** Mostra a versão do app em todo elemento [data-app-version]. */
 export function showVersion() {
   document.querySelectorAll('[data-app-version]').forEach((el) => (el.textContent = APP_VERSION));

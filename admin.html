@@ -2,17 +2,20 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="theme-color" content="#070807">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0b09">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Pivot Scout Admin</title>
   <meta name="description" content="Administração dos códigos de equipe do Pivot Scout.">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <script>try{var t=localStorage.getItem('ps-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="admin">
   <header class="topbar">
     <div class="brand"><img src="icons/icon.svg" alt="" width="30" height="30"><span>Pivot Scout</span><span class="badge brand">Admin</span><span class="muted small-text" data-app-version></span></div>
     <div class="topbar-actions">
+      <button id="theme-btn" class="icon-btn" type="button" aria-label="Tema"><svg class="i"><use href="icons/sprite.svg#contrast"/></svg></button>
       <a class="btn-ghost small" href="painel.html"><svg class="i"><use href="icons/sprite.svg#monitor"/></svg>Painel</a>
       <button id="logout" class="icon-btn" type="button" hidden title="Sair"><svg class="i"><use href="icons/sprite.svg#logout"/></svg></button>
     </div>

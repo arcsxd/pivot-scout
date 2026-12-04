@@ -1,5 +1,5 @@
 // Painel de admin: criar e revogar códigos de equipe, trocar token e senha.
-import { $, copyText, escapeHtml, formatDate, toast } from './ui.js';
+import { $, bindThemeToggle, copyText, escapeHtml, formatDate, toast } from './ui.js';
 import { siteRepo, dataRepo } from './auth.js';
 import { readPresence, compactPresence, presenceStatus, KEEP_MS } from './presence.js';
 import { formatAccuracy, accuracyLevel } from './geo.js';
@@ -264,3 +264,4 @@ $('#change-pw').addEventListener('submit', (e) => {
 
 $('#login').hidden = false;
 $('#pw').focus();
+bindThemeToggle($('#theme-btn'));
