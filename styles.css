@@ -404,7 +404,7 @@ body.app-capture { --toast-offset: 84px; background: radial-gradient(120% 60% at
 }
 .gauge.none .gauge-sweep, .gauge.bad .gauge-sweep { opacity: 1; animation: sweep 2.4s linear infinite; }
 .gauge.bad .gauge-sweep { opacity: 0.45; animation-duration: 3.2s; }
-.gauge svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.gauge > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
 .gauge circle { fill: none; stroke-width: 9; }
 .gauge-track { stroke: var(--surface-3); }
 .gauge-ticks { stroke: var(--line-2); stroke-width: 3 !important; stroke-dasharray: 1 6.72; opacity: 0.8; }
@@ -662,6 +662,131 @@ body.panel .file-actions { max-width: none; }
 .empty-state .i { width: 34px; height: 34px; margin-bottom: 6px; opacity: 0.6; }
 
 .foot { text-align: center; color: var(--muted); font-size: 0.88rem; padding: 18px 0 8px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; align-items: center; }
+
+/* =========================================================
+   Cartão GPS · estilo "campo ao pôr do sol" (vidro escuro + dourado)
+   ========================================================= */
+.hero-gold {
+  --gold: #ffb800;
+  --gold-2: #ffd666;
+  --glass: rgb(14 14 14 / 0.62);
+  --glass-line: rgb(255 255 255 / 0.14);
+  --hg-ink: #f7f4ec;
+  --hg-muted: #c9c3b4;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--hg-ink);
+  background: #0d0f0c;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 28px;
+  padding: 18px 16px 16px;
+  box-shadow: 0 18px 50px -18px rgb(0 0 0 / 0.65), inset 0 1px 0 rgb(255 255 255 / 0.12);
+}
+.hero-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgb(6 8 10 / 0.72) 0%, rgb(6 8 10 / 0.25) 34%, rgb(6 8 10 / 0.15) 52%, rgb(6 8 10 / 0.55) 78%, rgb(6 8 10 / 0.82) 100%),
+    var(--hero-img, linear-gradient(180deg, #121a26 0%, #2c2c38 26%, #8a5331 42%, #e39a45 47%, #43602a 51%, #22371a 70%, #101a0c 100%));
+  background-size: cover;
+  background-position: center 42%;
+  transform: scale(1.04);
+  animation: hero-drift 24s ease-in-out infinite alternate;
+}
+@keyframes hero-drift { to { transform: scale(1.1) translateY(-1.5%); } }
+.hero-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 4px 12px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.12);
+}
+.hero-title, .hero-time { display: inline-flex; align-items: center; gap: 8px; font-weight: 750; text-shadow: 0 1px 2px rgb(0 0 0 / 0.5); }
+.hero-title { font-size: 0.82rem; letter-spacing: 0.14em; text-transform: uppercase; }
+.hero-time { font-size: 0.95rem; font-variant-numeric: tabular-nums; color: var(--hg-ink); }
+.hero-title .i, .hero-time .i { width: 20px; height: 20px; }
+
+/* Medidor dourado */
+.hero-gold .gauge { --c: #9aa09a; --c-bg: transparent; width: min(250px, 68vw); margin: 10px auto 18px; }
+.hero-gold .gauge.good { --c: #34e07f; }
+.hero-gold .gauge.ok { --c: var(--gold); }
+.hero-gold .gauge.bad, .hero-gold .gauge.error { --c: #ff5b4d; }
+.hero-gold .gauge::before {
+  inset: 14%;
+  background:
+    radial-gradient(circle at 50% 38%, rgb(255 255 255 / 0.07), transparent 55%),
+    radial-gradient(circle, #1b1c1a 0 62%, #0c0d0c 100%);
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--c) 55%, transparent),
+    inset 0 0 0 9px #111,
+    inset 0 0 0 10px rgb(255 255 255 / 0.08),
+    0 0 32px -4px color-mix(in srgb, var(--c) 55%, transparent),
+    0 10px 30px rgb(0 0 0 / 0.6);
+}
+.hero-gold .gauge-sweep { inset: 14%; }
+.hero-gold .gauge-track { stroke: #2a2b29; }
+.hero-gold .gauge-ticks { stroke: rgb(255 255 255 / 0.75); stroke-width: 3.2 !important; opacity: 1; }
+.hero-gold .gauge-arc {
+  stroke-width: 11;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c) 90%, transparent)) drop-shadow(0 0 12px color-mix(in srgb, var(--c) 65%, transparent));
+}
+.hero-gold .gauge-label { color: #e9e4d8; letter-spacing: 0.16em; font-size: 0.74rem; }
+.hero-gold .gauge-value {
+  font-family: var(--font);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  background: linear-gradient(100deg, var(--c) 0%, var(--c) 42%, #ffffff 64%, #d9d9d9 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.6));
+}
+.hero-gold .gauge-value::before { color: var(--c); -webkit-text-fill-color: var(--c); }
+.hero-gold .gauge-value small { color: var(--c); -webkit-text-fill-color: var(--c); }
+.hero-gold .gauge-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 4px 12px 4px 10px;
+  background: rgb(0 0 0 / 0.55);
+  border: 1.5px solid color-mix(in srgb, var(--c) 80%, transparent);
+  color: var(--c);
+  box-shadow: 0 0 14px -2px color-mix(in srgb, var(--c) 60%, transparent);
+}
+.hero-gold .gauge-level .i { width: 16px; height: 16px; }
+.hero-gold .gauge-ripple { border-color: var(--c); }
+
+/* Coordenadas e aviso em vidro escuro com borda dourada */
+.hero-gold .coords { gap: 10px; }
+.hero-gold .coords > div,
+.hero-gold .hero-info {
+  background: var(--glass);
+  backdrop-filter: blur(10px) saturate(1.2);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  box-shadow: 0 0 18px -6px color-mix(in srgb, var(--gold) 70%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  border-radius: 18px;
+}
+.hero-gold .coords > div { display: flex; align-items: center; gap: 10px; padding: 12px; }
+.hero-gold .coords:hover > div { border-color: color-mix(in srgb, var(--gold) 75%, transparent); }
+.hero-gold .coord-ico { width: 24px; height: 24px; color: var(--hg-ink); flex: none; opacity: 0.9; }
+.hero-gold .coords > div > span { min-width: 0; }
+.hero-gold .coords label { color: var(--hg-muted); font-size: 0.72rem; letter-spacing: 0.14em; display: block; }
+.hero-gold .coords output { color: #fff; font-family: var(--font); font-weight: 800; font-size: clamp(0.98rem, 4.4vw, 1.22rem); letter-spacing: -0.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hero-gold .coords > div { padding: 12px 10px; gap: 8px; }
+.hero-gold .coord-ico { width: 22px; height: 22px; }
+.hero-gold .coords.copied > div { animation: gold-copied 700ms var(--ease-out); }
+@keyframes gold-copied { 0% { box-shadow: 0 0 30px 2px color-mix(in srgb, var(--gold) 80%, transparent); } }
+.hero-info { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 12px 14px; }
+.hero-info .i { width: 24px; height: 24px; color: var(--gold); flex: none; padding-right: 10px; box-sizing: content-box; border-right: 1px solid color-mix(in srgb, var(--gold) 50%, transparent); }
+.hero-info p { margin: 0; font-size: 0.88rem; line-height: 1.35; color: #ece7db; }
+
+@media (prefers-reduced-motion: reduce) { .hero-bg { animation: none; } }
 
 /* =========================================================
    Painel do PC

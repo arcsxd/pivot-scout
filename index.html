@@ -51,10 +51,11 @@
 
     <!-- App -->
     <section id="app" hidden>
-      <div class="card hero reveal">
-        <div class="card-head">
-          <span class="eyebrow" data-i18n="gps.title">Posição atual</span>
-          <span id="gps-status" class="hero-status"></span>
+      <div class="card hero hero-gold reveal">
+        <div class="hero-bg" aria-hidden="true"></div>
+        <div class="hero-head">
+          <span class="hero-title"><svg class="i"><use href="icons/sprite.svg#pin"/></svg><span data-i18n="gps.title">Posição atual</span></span>
+          <span class="hero-time"><svg class="i"><use href="icons/sprite.svg#clock"/></svg><span id="gps-status"></span></span>
         </div>
         <div id="acc" class="gauge none" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-live="polite">
           <span class="gauge-sweep" aria-hidden="true"></span>
@@ -67,14 +68,14 @@
           <div class="gauge-center">
             <span class="gauge-label" data-i18n="gps.accuracy">Precisão</span>
             <span class="gauge-value"><span id="acc-num">—</span><small> m</small></span>
-            <span id="acc-level" class="gauge-level"></span>
+            <span class="gauge-level"><svg class="i"><use href="icons/sprite.svg#target"/></svg><span id="acc-level"></span></span>
           </div>
         </div>
         <div id="coords" class="coords" role="button" tabindex="0" data-i18n-title="act.clickCopy">
-          <div><label>Lat <svg class="i"><use href="icons/sprite.svg#copy"/></svg></label><output id="lat">—</output></div>
-          <div><label>Long <svg class="i"><use href="icons/sprite.svg#copy"/></svg></label><output id="lng">—</output></div>
+          <div><svg class="i coord-ico"><use href="icons/sprite.svg#pin"/></svg><span><label>Lat</label><output id="lat">—</output></span></div>
+          <div><svg class="i coord-ico"><use href="icons/sprite.svg#locate"/></svg><span><label>Long</label><output id="lng">—</output></span></div>
         </div>
-        <p class="hint" style="text-align:center;margin-bottom:0" data-i18n="gps.hint"></p>
+        <div class="hero-info"><svg class="i"><use href="icons/sprite.svg#info"/></svg><p data-i18n="gps.hint"></p></div>
       </div>
 
       <div class="points-head reveal" style="--i:1">
