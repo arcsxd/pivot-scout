@@ -126,9 +126,16 @@ function getTheme() {
     return 'auto';
   }
 }
+const BAR = { light: '#f7f3e9', dark: '#0b0c0a' };
 function applyTheme(mode) {
   if (mode === 'auto') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = mode;
+  // Cor da barra de status do celular igual à barra do topo do app.
+  document.querySelectorAll('meta[name=theme-color]').forEach((m) => {
+    const media = m.getAttribute('media') || '';
+    const scheme = media.includes('light') ? 'light' : 'dark';
+    m.setAttribute('content', mode === 'auto' ? BAR[scheme] : BAR[mode]);
+  });
 }
 /** Liga o botão ☀/☾: automático → claro → escuro. */
 export function bindThemeToggle(btn) {

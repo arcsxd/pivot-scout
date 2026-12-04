@@ -65,6 +65,7 @@
   --attrib-bg: rgb(10 10 9 / 0.7);
   --bar-bg: rgb(255 255 255 / 0.08);
   --flash: #fff6dc;
+  --topbar-bg: #0b0c0a;
   color-scheme: dark;
   --r-sm: 10px;
   --r: 14px;
@@ -141,6 +142,7 @@
     --attrib-bg: rgb(255 253 247 / 0.8);
     --bar-bg: rgb(60 45 10 / 0.1);
     --flash: #ffffff;
+    --topbar-bg: #f7f3e9;
     color-scheme: light;
   }
 }
@@ -204,11 +206,12 @@
   --attrib-bg: rgb(255 253 247 / 0.8);
   --bar-bg: rgb(60 45 10 / 0.1);
   --flash: #ffffff;
+  --topbar-bg: #f7f3e9;
   color-scheme: light;
 }
 
-/* Barra do topo e cartão de GPS ficam sempre escuros (vidro sobre a foto). */
-.topbar, .hero-gold, .pick-top {
+/* Cartão de GPS e controles do mapa ficam sempre escuros (vidro sobre a foto). */
+.hero-gold, .pick-top {
   --bg: #070807;
   --bg-2: #0c0d0b;
   --surface: #141512;
@@ -268,6 +271,7 @@
   --attrib-bg: rgb(10 10 9 / 0.7);
   --bar-bg: rgb(255 255 255 / 0.08);
   --flash: #fff6dc;
+  --topbar-bg: #0b0c0a;
   color-scheme: dark;
   color: var(--ink);
 }
@@ -1056,7 +1060,7 @@ body.admin::before, body.setup::before {
 }
 
 /* Barra superior */
-.topbar { background: rgb(9 10 8 / 0.86); border-bottom-color: rgb(255 184 0 / 0.18); color: var(--ink); }
+.topbar { background: var(--topbar-bg); -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom-color: var(--gold-line); color: var(--ink); }
 .brand > span:first-of-type { letter-spacing: 0.01em; }
 .brand img { box-shadow: 0 0 0 1px var(--gold-line), 0 0 16px -4px var(--gold-glow); }
 

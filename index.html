@@ -5,14 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Pivot Scout</title>
   <meta name="description" content="Captura da coordenada da ponta externa do pivot para o PlaneView.">
-  <meta name="theme-color" content="#0a0b09">
+  <meta name="theme-color" content="#f7f3e9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0c0a" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <script>try{var t=localStorage.getItem('ps-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+  <script>try{var t=localStorage.getItem('ps-theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.setAttribute('content',t==='light'?'#f7f3e9':'#0b0c0a')})}}catch(e){}</script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="app-capture">
