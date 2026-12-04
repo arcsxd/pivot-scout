@@ -673,6 +673,7 @@ body.panel .file-actions { max-width: none; }
   --glass-line: rgb(255 255 255 / 0.14);
   --hg-ink: #f7f4ec;
   --hg-muted: #c9c3b4;
+  --hero-img: url('images/hero-campo.webp');
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -688,10 +689,10 @@ body.panel .file-actions { max-width: none; }
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(180deg, rgb(6 8 10 / 0.72) 0%, rgb(6 8 10 / 0.25) 34%, rgb(6 8 10 / 0.15) 52%, rgb(6 8 10 / 0.55) 78%, rgb(6 8 10 / 0.82) 100%),
+    linear-gradient(180deg, rgb(6 8 10 / 0.7) 0%, rgb(6 8 10 / 0.28) 30%, rgb(6 8 10 / 0.1) 55%, rgb(6 8 10 / 0.45) 76%, rgb(6 8 10 / 0.8) 100%),
     var(--hero-img, linear-gradient(180deg, #121a26 0%, #2c2c38 26%, #8a5331 42%, #e39a45 47%, #43602a 51%, #22371a 70%, #101a0c 100%));
   background-size: cover;
-  background-position: center 42%;
+  background-position: center;
   transform: scale(1.04);
   animation: hero-drift 24s ease-in-out infinite alternate;
 }
