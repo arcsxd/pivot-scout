@@ -1,6 +1,9 @@
 // Envia para o GitHub os pontos que ainda estão só no celular.
 import { blobToB64, utf8ToB64 } from './github.js';
 import { getPoints, putPoint } from './store.js';
+import { msg } from './activity.js';
+
+const whoOfPoint = (p) => [p.operator, p.team_label].filter(Boolean).join(' · ');
 
 /** Converte o ponto local no registro salvo em points/<id>.json. */
 export function toRecord(p) {
@@ -37,13 +40,13 @@ export async function syncPending(gh, onProgress) {
     for (const p of pending) {
       try {
         if (p.photoBlob && !p.photo_uploaded) {
-          await gh.upsert(`photos/${p.id}.jpg`, await blobToB64(p.photoBlob), `Foto ${p.name}`);
+          await gh.upsert(`photos/${p.id}.jpg`, await blobToB64(p.photoBlob), msg('photo', p.name, whoOfPoint(p), p.id));
           p.photo_uploaded = true;
           await putPoint(p);
         }
         p.uploaded_at ||= new Date().toISOString();
         const rec = toRecord(p);
-        await gh.upsert(`points/${p.id}.json`, utf8ToB64(JSON.stringify(rec, null, 2) + '\n'), `Ponto ${p.name}`);
+        await gh.upsert(`points/${p.id}.json`, utf8ToB64(JSON.stringify(rec, null, 2) + '\n'), msg('point', p.name, whoOfPoint(p), p.id));
         p.synced = true;
         p.synced_at = new Date().toISOString();
         await putPoint(p);

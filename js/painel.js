@@ -6,6 +6,8 @@ import { accuracyLevel, formatAccuracy, pointAccClass, pointAccText } from './ge
 import { formatLatLng, toGeoJSON, toKML } from './export.js';
 import { loginWithCode, loginAdmin, dataRepo } from './auth.js';
 import { readFarmFile, farmLabel } from './kml.js';
+import { msg, whoOf } from './activity.js';
+import { fetchSettings, getSettings, isKicked } from './settings.js';
 import { validateFile, uploadFile, listFiles, fetchFile, deleteFile as deleteCloudFile, saveToDevice, newCloudId, cleanName, renameFile } from './cloud.js';
 import { fileItemHtml } from './cloudui.js';
 import { heartbeat, newDeviceId, platform } from './presence.js';
@@ -56,6 +58,7 @@ $('#login-form').addEventListener('submit', async (e) => {
       err.textContent = t('login.invalid');
       return;
     }
+    s.login_at = new Date().toISOString();
     session = s;
     saveSession(s);
     showApp();
@@ -87,7 +90,7 @@ function showApp() {
   $('#who').textContent = session.team_label;
   $('#admin-link').hidden = session.role !== 'admin';
   initMap();
-  load().then(schedule);
+  applyAdminSettings().then(() => session && load()).then(schedule);
   panelHeartbeat();
   setInterval(panelHeartbeat, 120000);
 }
@@ -178,8 +181,32 @@ async function tick() {
   const dialogOpen = [...document.querySelectorAll('dialog')].some((d) => d.open);
   // Com notificação ou som ligados, continua verificando mesmo com a aba em segundo plano.
   const watching = document.visibilityState === 'visible' || notifyEnabled() || soundEnabled();
-  if (watching && !dialogOpen && !busy) await load({ silent: true });
+  if (watching && !dialogOpen && !busy) {
+    await applyAdminSettings();
+    if (!session) return;
+    await load({ silent: true });
+  }
   schedule();
+}
+
+/** Regras do admin: intervalo padrão, faixas de precisão e desconexão deste PC. */
+async function applyAdminSettings() {
+  if (!gh) return;
+  const before = JSON.stringify([getSettings().acc_good, getSettings().acc_ok, getSettings().ttl_hours]);
+  const st = await fetchSettings(gh);
+  let id = null;
+  try {
+    id = localStorage.getItem('ps-device');
+    if (localStorage.getItem(AUTO_KEY) == null) $('#auto').value = String(st.refresh_seconds);
+  } catch { /* ok */ }
+  if (id && isKicked(id, session.login_at)) {
+    saveSession(null);
+    toast(t('ann.kickedPanel'), 'error');
+    setTimeout(() => location.reload(), 1800);
+    session = null;
+    return;
+  }
+  if (before !== JSON.stringify([st.acc_good, st.acc_ok, st.ttl_hours])) render();
 }
 
 function renderLive() {
@@ -374,7 +401,7 @@ $('#cloud-file').addEventListener('change', async (e) => {
       }
       const id = newCloudId();
       myUploads.add(id);
-      const meta = await uploadFile(gh, { id, file, who: { team_label: session.team_label, operator: session.role === 'admin' ? 'Admin' : '' }, from: 'painel' });
+      const meta = await uploadFile(gh, { id, file, who: whoOf(session), from: 'painel' });
       cloudFiles = [meta, ...cloudFiles];
       cloudKnown?.add(meta.id);
       renderCloud();
@@ -412,14 +439,14 @@ $('#cloud-list').addEventListener('click', async (e) => {
       const name = cleanName(typed, meta.ext);
       if (!name) return toast(t('cloud.renameEmpty'), 'error');
       if (name === meta.name) return;
-      const updated = await renameFile(gh, meta, name, { team_label: session.team_label, operator: session.role === 'admin' ? 'Admin' : '' });
+      const updated = await renameFile(gh, meta, name, whoOf(session));
       cloudFiles = cloudFiles.map((f) => (f.id === meta.id ? updated : f));
       renderCloud();
       if (overlay && $('#overlay-name').textContent === t('cloud.showing', { name: meta.name })) $('#overlay-name').textContent = t('cloud.showing', { name });
       toast(t('cloud.renamed', { name }));
     } else if (btn.dataset.act === 'delete') {
       if (!confirm(t('cloud.deleteConfirm', { name: meta.name }))) return;
-      await deleteCloudFile(gh, meta);
+      await deleteCloudFile(gh, meta, whoOf(session));
       li.classList.add('removing');
       cloudFiles = cloudFiles.filter((f) => f.id !== meta.id);
       setTimeout(renderCloud, 300);
@@ -439,7 +466,8 @@ $('#cloud-list').addEventListener('click', async (e) => {
 let expiredQueue = [];
 let cleaning = false;
 
-async function removePoint(p, message) {
+async function removePoint(p, type = 'delete') {
+  const message = msg(type, p.name, whoOf(session), p.id);
   try {
     await gh.deleteFile(`points/${p.id}.json`, p._sha, message);
   } catch (e) {
@@ -448,7 +476,7 @@ async function removePoint(p, message) {
   if (p.photo) {
     try {
       const meta = await gh.req('GET', gh.contentsPath(p.photo));
-      await gh.deleteFile(p.photo, meta.sha, `${message} (foto)`);
+      await gh.deleteFile(p.photo, meta.sha, msg('photo_del', p.name, whoOf(session), p.id));
     } catch (e) {
       if (e.status !== 404 && e.status !== 409) console.warn(e);
     }
@@ -460,7 +488,7 @@ async function cleanupExpired() {
   cleaning = true;
   busy++;
   try {
-    for (const p of expiredQueue.splice(0)) await removePoint(p, `Apaga ${p.name} (24 h)`);
+    for (const p of expiredQueue.splice(0)) await removePoint(p, 'expire');
   } catch (e) {
     console.warn('limpeza de 24 h', e);
   } finally {
@@ -549,7 +577,7 @@ setInterval(() => {
 async function savePoint(p) {
   const { _sha, ...rec } = p;
   rec.updated_at = new Date().toISOString();
-  const sha = await gh.putJSON(`points/${p.id}.json`, rec, `Atualiza ${rec.name}`, _sha);
+  const sha = await gh.putJSON(`points/${p.id}.json`, rec, msg('edit', rec.name, whoOf(session), p.id), _sha);
   Object.assign(p, rec, { _sha: sha });
   cacheSet(sha, rec);
   render();
@@ -688,7 +716,7 @@ $('#select-all').addEventListener('change', (e) => {
 $('#search').addEventListener('input', render);
 $('#refresh').addEventListener('click', () => load({ silent: true }));
 try {
-  $('#auto').value = localStorage.getItem(AUTO_KEY) ?? '15';
+  $('#auto').value = localStorage.getItem(AUTO_KEY) ?? String(getSettings().refresh_seconds);
 } catch { /* ok */ }
 $('#auto').addEventListener('change', () => {
   try {
@@ -719,7 +747,7 @@ async function rowAction(act, id) {
       await showPhoto(p);
     } else if (act === 'delete') {
       if (!confirm(t('panel.deleteConfirm', { name: p.name }))) return;
-      await removePoint(p, `Apaga ${p.name}`);
+      await removePoint(p, 'delete');
       points = points.filter((x) => x.id !== id);
       selected.delete(id);
       render();
@@ -857,7 +885,7 @@ $('#farm-file').addEventListener('change', async (e) => {
     btn.lastElementChild.textContent = t('farm.saving');
     const id = `${stamp()}-${crypto.getRandomValues(new Uint32Array(1))[0].toString(36)}`;
     const rec = { id, name, file: file.name, imported_at: new Date().toISOString(), team_label: session.team_label, geojson };
-    const sha = await gh.putJSON(`farms/${id}.json`, rec, `Importa fazenda ${name}`);
+    const sha = await gh.putJSON(`farms/${id}.json`, rec, msg('farm_add', name, whoOf(session), id));
     farms.push({ ...rec, _sha: sha });
     renderFarms();
     render();
@@ -883,7 +911,7 @@ $('#farm-list').addEventListener('click', async (e) => {
   } else if (btn.dataset.act === 'remove') {
     if (!confirm(t('farm.removeConfirm', { name: farm.name }))) return;
     try {
-      await gh.deleteFile(`farms/${farm.id}.json`, farm._sha, `Remove fazenda ${farm.name}`);
+      await gh.deleteFile(`farms/${farm.id}.json`, farm._sha, msg('farm_del', farm.name, whoOf(session), farm.id));
       farms = farms.filter((f) => f !== farm);
       renderFarms();
       render();

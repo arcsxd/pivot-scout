@@ -5,6 +5,9 @@
 // Os arquivos são permanentes: só saem quando alguém apaga.
 import { blobToB64, utf8ToB64 } from './github.js';
 import { readFarmFile } from './kml.js';
+import { msg } from './activity.js';
+
+const whoStr = (who) => (typeof who === 'string' ? who : [who?.operator, who?.team_label].filter(Boolean).join(' · '));
 
 export const MAX_BYTES = 25 * 1024 * 1024;
 const MIME = { kml: 'application/vnd.google-earth.kml+xml', kmz: 'application/vnd.google-earth.kmz' };
@@ -36,7 +39,7 @@ export function newCloudId() {
 export async function uploadFile(gh, { id, file, who, from }) {
   const ext = extOf(file.name);
   const path = `files/${id}.${ext}`;
-  await gh.upsert(path, await blobToB64(file), `Nuvem: ${file.name}`);
+  await gh.upsert(path, await blobToB64(file), msg('file_blob', file.name, whoStr(who), id));
   const meta = {
     id,
     name: file.name,
@@ -48,7 +51,7 @@ export async function uploadFile(gh, { id, file, who, from }) {
     team_label: who.team_label || '',
     operator: who.operator || '',
   };
-  await gh.upsert(`files/${id}.json`, utf8ToB64(JSON.stringify(meta, null, 2) + '\n'), `Nuvem: dados de ${file.name}`);
+  await gh.upsert(`files/${id}.json`, utf8ToB64(JSON.stringify(meta, null, 2) + '\n'), msg('file_add', file.name, whoStr(who), id));
   return meta;
 }
 
@@ -98,9 +101,9 @@ export async function renameFile(gh, meta, newName, who) {
     ...cur.data,
     name: newName,
     renamed_at: new Date().toISOString(),
-    renamed_by: [who.operator, who.team_label].filter(Boolean).join(' · '),
+    renamed_by: whoStr(who),
   };
-  const sha = await gh.putJSON(path, updated, `Nuvem: renomeia ${cur.data.name} para ${newName}`, cur.sha);
+  const sha = await gh.putJSON(path, updated, msg('file_rename', `${cur.data.name} → ${newName}`, whoStr(who), meta.id), cur.sha);
   const out = { ...updated, _sha: sha };
   metaCache.set(sha, out);
   return out;
@@ -112,11 +115,11 @@ export async function fetchFile(gh, meta) {
   return new File([blob], meta.name, { type: MIME[meta.ext] || 'application/octet-stream' });
 }
 
-export async function deleteFile(gh, meta) {
+export async function deleteFile(gh, meta, who = '') {
   for (const path of [`files/${meta.id}.json`, meta.path]) {
     try {
       const cur = await gh.req('GET', gh.contentsPath(path));
-      await gh.deleteFile(path, cur.sha, `Nuvem: apaga ${meta.name}`);
+      await gh.deleteFile(path, cur.sha, path.endsWith('.json') ? msg('file_del', meta.name, whoStr(who), meta.id) : msg('file_blob', meta.name, whoStr(who), meta.id));
     } catch (e) {
       if (e.status !== 404 && e.status !== 409) throw e;
     }

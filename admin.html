@@ -7,9 +7,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Pivot Scout Admin</title>
-  <meta name="description" content="Administração dos códigos de equipe do Pivot Scout.">
+  <meta name="description" content="Administração do Pivot Scout: acompanhamento, equipes, atividade, relatórios e configurações.">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <script>try{var t=localStorage.getItem('ps-theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.setAttribute('content',t==='light'?'#f7f3e9':'#0b0c0a')})}}catch(e){}</script>
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="admin">
@@ -17,13 +18,13 @@
     <div class="brand"><img src="icons/icon.svg" alt="" width="30" height="30"><span>Pivot Scout</span><span class="badge brand">Admin</span><span class="muted small-text" data-app-version></span></div>
     <div class="topbar-actions">
       <button id="theme-btn" class="icon-btn" type="button" aria-label="Tema"><svg class="i"><use href="icons/sprite.svg#contrast"/></svg></button>
-      <a class="btn-ghost small" href="painel.html"><svg class="i"><use href="icons/sprite.svg#monitor"/></svg>Painel</a>
+      <a class="btn-ghost small" href="painel.html"><svg class="i"><use href="icons/sprite.svg#monitor"/></svg><span class="hide-sm">Painel</span></a>
       <button id="logout" class="icon-btn" type="button" hidden title="Sair"><svg class="i"><use href="icons/sprite.svg#logout"/></svg></button>
     </div>
   </header>
 
   <main>
-    <section id="login" class="card reveal" hidden>
+    <section id="login" class="card reveal admin-login" hidden>
       <h1>Admin</h1>
       <form id="login-form" autocomplete="off">
         <label for="pw">Senha de admin</label>
@@ -35,60 +36,210 @@
     </section>
 
     <section id="app" hidden>
-      <div class="notice">As mudanças são gravadas no GitHub na hora, mas o GitHub Pages leva cerca de 1 minuto para publicar. Um código novo só funciona depois disso.</div>
+      <nav class="tabs" role="tablist" aria-label="Seções do admin">
+        <button class="tab" role="tab" data-tab="geral" type="button"><svg class="i"><use href="icons/sprite.svg#grid"/></svg><span>Visão geral</span></button>
+        <button class="tab" role="tab" data-tab="equipes" type="button"><svg class="i"><use href="icons/sprite.svg#users"/></svg><span>Equipes</span></button>
+        <button class="tab" role="tab" data-tab="atividade" type="button"><svg class="i"><use href="icons/sprite.svg#activity"/></svg><span>Atividade</span></button>
+        <button class="tab" role="tab" data-tab="relatorios" type="button"><svg class="i"><use href="icons/sprite.svg#file-text"/></svg><span>Relatórios</span></button>
+        <button class="tab" role="tab" data-tab="config" type="button"><svg class="i"><use href="icons/sprite.svg#settings"/></svg><span>Configurações</span></button>
+      </nav>
 
-      <div class="card reveal">
-        <div class="gps-head">
-          <h2 style="display:flex;align-items:center;gap:8px"><svg class="i"><use href="icons/sprite.svg#users"/></svg>Quem está online</h2>
-          <span id="presence-summary" class="badge">—</span>
+      <!-- ================= VISÃO GERAL ================= -->
+      <section class="tab-panel" data-panel="geral" role="tabpanel">
+        <div class="kpis" id="kpis">
+          <div class="kpi"><svg class="i"><use href="icons/sprite.svg#pin"/></svg><span class="kpi-label">Pontos hoje</span><b id="kpi-today">—</b><span class="kpi-sub" id="kpi-today-sub"></span></div>
+          <div class="kpi"><svg class="i"><use href="icons/sprite.svg#activity"/></svg><span class="kpi-label">Pontos em 7 dias</span><b id="kpi-week">—</b><span class="kpi-sub" id="kpi-week-sub"></span></div>
+          <div class="kpi"><svg class="i"><use href="icons/sprite.svg#phone"/></svg><span class="kpi-label">Online agora</span><b id="kpi-online">—</b><span class="kpi-sub" id="kpi-online-sub"></span></div>
+          <div class="kpi"><svg class="i"><use href="icons/sprite.svg#cloud-up"/></svg><span class="kpi-label">Pendentes nos celulares</span><b id="kpi-pending">—</b><span class="kpi-sub">pontos ainda não enviados</span></div>
+          <div class="kpi"><svg class="i"><use href="icons/sprite.svg#cloud"/></svg><span class="kpi-label">Nuvem de arquivos</span><b id="kpi-files">—</b><span class="kpi-sub">arquivos KML/KMZ</span></div>
+          <div class="kpi"><svg class="i"><use href="icons/sprite.svg#layers"/></svg><span class="kpi-label">Fazendas</span><b id="kpi-farms">—</b><span class="kpi-sub">áreas no mapa</span></div>
         </div>
-        <p class="muted small-text" style="margin:0 0 8px">Atualiza sozinho a cada 20 s. Celulares mandam sinal a cada minuto com o app aberto; painéis do PC, a cada 2 min.</p>
-        <ul id="presence" class="list presence-list"><li class="muted">Carregando…</li></ul>
-      </div>
 
-      <div class="card">
-        <h2>Novo código de equipe</h2>
-        <form id="new-team" autocomplete="off">
-          <label for="team-label">Nome da equipe ou operador</label>
-          <input id="team-label" type="text" required maxlength="60" placeholder="Ex.: Equipe Norte, João">
-          <button class="btn-primary big" type="submit">Gerar código</button>
-        </form>
-        <div id="new-code" hidden>
-          <p style="margin-top:12px">Código gerado. Passe para o operador:</p>
-          <div id="new-code-value" class="code-box"></div>
-          <button id="copy-new" class="btn" type="button">Copiar código</button>
+        <div class="admin-grid">
+          <div class="card map-card">
+            <div class="card-head"><h2><svg class="i"><use href="icons/sprite.svg#map"/></svg>Mapa ao vivo</h2><span id="map-legend" class="muted small-text"></span></div>
+            <div id="live-map"></div>
+          </div>
+          <div class="side-col">
+            <div class="card">
+              <div class="card-head"><h2><svg class="i"><use href="icons/sprite.svg#users"/></svg>Pontos em 7 dias</h2></div>
+              <div id="rank" class="rank"><p class="muted small-text">Carregando…</p></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h2><svg class="i"><use href="icons/sprite.svg#heart-pulse"/></svg>Saúde do sistema</h2></div>
+              <ul id="health" class="health"><li class="muted small-text">Verificando…</li></ul>
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <div class="card">
-        <h2>Códigos ativos</h2>
-        <ul id="teams" class="list team-list"></ul>
-      </div>
+      <!-- ================= EQUIPES ================= -->
+      <section class="tab-panel" data-panel="equipes" role="tabpanel" hidden>
+        <div class="card reveal">
+          <div class="gps-head">
+            <h2 style="display:flex;align-items:center;gap:8px"><svg class="i"><use href="icons/sprite.svg#users"/></svg>Quem está online</h2>
+            <span id="presence-summary" class="badge">—</span>
+          </div>
+          <p class="muted small-text" style="margin:0 0 8px">Atualiza sozinho a cada 20 s. Use <b>Desconectar</b> para tirar um aparelho do app (ex.: celular perdido). O operador pode entrar de novo com o código; para impedir de vez, revogue o código da equipe.</p>
+          <ul id="presence" class="list presence-list"><li class="muted">Carregando…</li></ul>
+        </div>
 
-      <div class="card">
-        <h2>Trocar token de dados</h2>
-        <p class="muted">Use se um código vazou ou se o token expirou. Revogar um código impede logins novos, mas um celular que já entrou continua com o token antigo até você gerar um token novo aqui.</p>
-        <form id="rotate" autocomplete="off">
-          <label for="new-token">Novo token (fine-grained, só o repo de dados)</label>
-          <input id="new-token" type="password" required spellcheck="false">
-          <button class="btn big" type="submit">Testar e trocar token</button>
-        </form>
-      </div>
+        <div class="card">
+          <h2>Novo código de equipe</h2>
+          <form id="new-team" autocomplete="off">
+            <label for="team-label">Nome da equipe ou operador</label>
+            <input id="team-label" type="text" required maxlength="60" placeholder="Ex.: Equipe Norte, João">
+            <button class="btn-primary big" type="submit">Gerar código</button>
+          </form>
+          <div id="new-code" hidden>
+            <p style="margin-top:12px">Código gerado. Passe para o operador:</p>
+            <div id="new-code-value" class="code-box"></div>
+            <div class="row">
+              <button id="copy-new" class="btn" type="button"><svg class="i"><use href="icons/sprite.svg#copy"/></svg>Copiar código</button>
+              <a id="wa-new" class="btn wa-btn" target="_blank" rel="noopener"><svg class="i"><use href="icons/sprite.svg#whatsapp"/></svg>Enviar pelo WhatsApp</a>
+            </div>
+            <p class="notice" style="margin-top:12px">O GitHub Pages leva cerca de 1 minuto para publicar. O código só funciona depois disso.</p>
+          </div>
+        </div>
 
-      <div class="card">
-        <h2>Trocar senha de admin</h2>
-        <form id="change-pw" autocomplete="off">
-          <label for="pw1">Nova senha (mínimo 10 caracteres)</label>
-          <input id="pw1" type="password" required minlength="10">
-          <label for="pw2">Repita a nova senha</label>
-          <input id="pw2" type="password" required minlength="10">
-          <button class="btn big" type="submit">Trocar senha</button>
-        </form>
-      </div>
+        <div class="card">
+          <h2>Códigos ativos</h2>
+          <ul id="teams" class="list team-list"></ul>
+        </div>
+      </section>
+
+      <!-- ================= ATIVIDADE ================= -->
+      <section class="tab-panel" data-panel="atividade" role="tabpanel" hidden>
+        <div class="card">
+          <div class="card-head"><h2><svg class="i"><use href="icons/sprite.svg#activity"/></svg>Histórico de atividade</h2><button id="act-refresh" class="icon-btn small" type="button" title="Atualizar"><svg class="i"><use href="icons/sprite.svg#refresh"/></svg></button></div>
+          <div class="filters">
+            <select id="act-period" aria-label="Período">
+              <option value="1">Hoje</option>
+              <option value="7" selected>Últimos 7 dias</option>
+              <option value="30">Últimos 30 dias</option>
+            </select>
+            <select id="act-type" aria-label="Tipo">
+              <option value="all">Tudo</option>
+              <option value="capture">Capturas e edições</option>
+              <option value="files">Nuvem de arquivos</option>
+              <option value="delete">Exclusões e expirações</option>
+              <option value="admin">Admin e fazendas</option>
+            </select>
+            <input id="act-search" type="search" placeholder="Buscar pessoa, equipe ou pivot…">
+          </div>
+          <div id="activity" class="timeline"><p class="muted small-text">Carregando…</p></div>
+        </div>
+      </section>
+
+      <!-- ================= RELATÓRIOS ================= -->
+      <section class="tab-panel" data-panel="relatorios" role="tabpanel" hidden>
+        <div class="card">
+          <div class="card-head"><h2><svg class="i"><use href="icons/sprite.svg#file-text"/></svg>Relatório de pontos</h2></div>
+          <p class="muted small-text">Inclui os pontos capturados no período, mesmo os que já foram apagados em 24 h (são buscados no histórico).</p>
+          <div class="filters">
+            <select id="rep-period" aria-label="Período">
+              <option value="today">Hoje</option>
+              <option value="yesterday">Ontem</option>
+              <option value="7" selected>Últimos 7 dias</option>
+              <option value="30">Últimos 30 dias</option>
+              <option value="custom">Personalizado</option>
+            </select>
+            <span id="rep-custom" class="row" hidden>
+              <input id="rep-from" type="date" aria-label="De"> <input id="rep-to" type="date" aria-label="Até">
+            </span>
+            <select id="rep-team" aria-label="Equipe"><option value="">Todas as equipes</option></select>
+            <button id="rep-go" class="btn-primary" type="button"><svg class="i"><use href="icons/sprite.svg#refresh"/></svg>Gerar relatório</button>
+          </div>
+          <div id="rep-progress" class="progress" hidden><span></span></div>
+          <div id="rep-out" hidden>
+            <div class="kpis small" id="rep-kpis"></div>
+            <div class="row" style="margin:14px 0">
+              <button id="rep-csv" class="btn" type="button"><svg class="i"><use href="icons/sprite.svg#download"/></svg>Baixar planilha (Excel)</button>
+              <button id="rep-pdf" class="btn" type="button"><svg class="i"><use href="icons/sprite.svg#file-text"/></svg>Imprimir / salvar PDF</button>
+              <button id="rep-kml" class="btn" type="button"><svg class="i"><use href="icons/sprite.svg#download"/></svg>Baixar KML</button>
+            </div>
+            <div class="rep-cols" id="rep-sum"></div>
+            <div class="table-scroll"><table class="rep-table"><thead><tr><th>Pivot</th><th>Lat, long</th><th>Precisão</th><th>Fazenda</th><th>Equipe · operador</th><th>Capturado</th></tr></thead><tbody id="rep-rows"></tbody></table></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= CONFIGURAÇÕES ================= -->
+      <section class="tab-panel" data-panel="config" role="tabpanel" hidden>
+        <div class="admin-grid two">
+          <div class="card">
+            <div class="card-head"><h2><svg class="i"><use href="icons/sprite.svg#megaphone"/></svg>Aviso para os operadores</h2></div>
+            <p class="muted small-text">Aparece no topo do app de todos os celulares (em até 1 minuto).</p>
+            <form id="ann-form" autocomplete="off">
+              <label for="ann-text">Mensagem</label>
+              <textarea id="ann-text" rows="3" maxlength="280" placeholder="Ex.: Hoje priorizar a Fazenda Santa Rita."></textarea>
+              <div class="row">
+                <div class="grow"><label for="ann-level">Tipo</label><select id="ann-level"><option value="info">Informativo</option><option value="warn">Importante (dourado)</option></select></div>
+                <div class="grow"><label for="ann-until">Mostrar até</label><select id="ann-until"><option value="">Até eu remover</option><option value="today">Fim de hoje</option><option value="tomorrow">Fim de amanhã</option><option value="7">7 dias</option></select></div>
+              </div>
+              <div class="row" style="margin-top:14px">
+                <button class="btn-primary" type="submit"><svg class="i"><use href="icons/sprite.svg#megaphone"/></svg>Publicar aviso</button>
+                <button id="ann-clear" class="btn-danger" type="button">Remover aviso</button>
+              </div>
+              <p id="ann-status" class="muted small-text" style="margin-top:10px"></p>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2><svg class="i"><use href="icons/sprite.svg#settings"/></svg>Regras do app</h2></div>
+            <form id="rules-form" autocomplete="off">
+              <label for="rule-ttl">Apagar os pontos depois de</label>
+              <select id="rule-ttl"><option value="6">6 horas</option><option value="12">12 horas</option><option value="24">24 horas</option><option value="48">48 horas</option><option value="72">72 horas</option><option value="168">7 dias</option></select>
+              <div class="row">
+                <div class="grow"><label for="rule-good">Precisão ótima até (m)</label><input id="rule-good" type="number" min="1" max="50" step="0.5"></div>
+                <div class="grow"><label for="rule-ok">Razoável até (m)</label><input id="rule-ok" type="number" min="1" max="100" step="0.5"></div>
+              </div>
+              <label for="rule-refresh">Atualização padrão do painel do PC</label>
+              <select id="rule-refresh"><option value="10">10 s</option><option value="15">15 s</option><option value="30">30 s</option><option value="60">1 min</option></select>
+              <button class="btn-primary big" type="submit">Salvar regras</button>
+              <p class="muted small-text" style="margin-top:10px">Vale para todos os celulares e painéis na próxima atualização. A tarefa automática do GitHub usa o mesmo tempo para apagar.</p>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2><svg class="i"><use href="icons/sprite.svg#key"/></svg>Validade dos tokens</h2></div>
+            <p class="muted small-text">Informe a data de expiração que aparece no GitHub (Settings → Developer settings → Personal access tokens). A aba Visão geral avisa quando estiver perto de vencer.</p>
+            <form id="exp-form" autocomplete="off">
+              <div class="row">
+                <div class="grow"><label for="exp-data">Token de dados</label><input id="exp-data" type="date"></div>
+                <div class="grow"><label for="exp-admin">Token de admin</label><input id="exp-admin" type="date"></div>
+              </div>
+              <button class="btn big" type="submit">Salvar datas</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>Trocar token de dados</h2>
+            <p class="muted small-text">Use se um código vazou ou se o token expirou. Revogar um código impede logins novos, mas um celular que já entrou continua com o token antigo até você gerar um token novo aqui.</p>
+            <form id="rotate" autocomplete="off">
+              <label for="new-token">Novo token (fine-grained, só o repo de dados)</label>
+              <input id="new-token" type="password" required spellcheck="false">
+              <button class="btn big" type="submit">Testar e trocar token</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>Trocar senha de admin</h2>
+            <form id="change-pw" autocomplete="off">
+              <label for="pw1">Nova senha (mínimo 10 caracteres)</label>
+              <input id="pw1" type="password" required minlength="10">
+              <label for="pw2">Repita a nova senha</label>
+              <input id="pw2" type="password" required minlength="10">
+              <button class="btn big" type="submit">Trocar senha</button>
+            </form>
+          </div>
+        </div>
+      </section>
     </section>
   </main>
 
   <div id="toast" role="status" aria-live="polite"></div>
+  <script src="vendor/leaflet/leaflet.js"></script>
   <script type="module" src="js/admin.js"></script>
 </body>
 </html>

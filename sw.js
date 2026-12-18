@@ -1,6 +1,6 @@
 // Service worker: deixa o app abrir sem internet.
 // Ao publicar mudanças, aumente VERSION para os celulares pegarem a versão nova.
-const VERSION = 'ps-v16'; // nunca reutilize um número já publicado
+const VERSION = 'ps-v17'; // nunca reutilize um número já publicado
 const SHELL = [
   './',
   'index.html',
@@ -15,6 +15,7 @@ const SHELL = [
   'icons/icon-512.png',
   'vendor/leaflet/leaflet.js',
   'vendor/leaflet/leaflet.css',
+  'js/activity.js',
   'js/admin.js',
   'js/adminlib.js',
   'js/auth.js',
@@ -26,6 +27,7 @@ const SHELL = [
   'js/export.js',
   'js/expiry.js',
   'js/geo.js',
+  'js/history.js',
   'js/github.js',
   'js/i18n.js',
   'js/kml.js',
@@ -33,6 +35,8 @@ const SHELL = [
   'js/notify.js',
   'js/painel.js',
   'js/presence.js',
+  'js/report.js',
+  'js/settings.js',
   'js/store.js',
   'js/sync.js',
   'js/ui.js',

@@ -116,3 +116,27 @@ test('cleanName mantém a extensão e limpa caracteres inválidos', () => {
   assert.equal(cleanName('x'.repeat(200), 'kml').length, 120);
   assert.ok(cleanName('x'.repeat(200), 'kml').endsWith('.kml'));
 });
+
+// ---------- Registro de atividade ----------
+import { msg as actMsg, parse as actParse, whoOf } from '../js/activity.js';
+
+test('mensagens de atividade: grava e lê de volta', () => {
+  const m = actMsg('point', 'Pivot 12 — Santa Rita', 'João · P25', '20261218-1015-abc');
+  assert.equal(m, 'Ponto: Pivot 12 - Santa Rita — João · P25 [20261218-1015-abc]');
+  assert.deepEqual(actParse(m), { type: 'point', target: 'Pivot 12 - Santa Rita', who: 'João · P25', ref: '20261218-1015-abc' });
+  assert.deepEqual(actParse(actMsg('settings', 'regras', 'Admin')), { type: 'settings', target: 'regras', who: 'Admin', ref: '' });
+  assert.equal(whoOf({ role: 'team', operator: 'Ana', team_label: 'Norte' }), 'Ana · Norte');
+  assert.equal(whoOf({ role: 'admin' }), 'Admin');
+});
+
+test('mensagens antigas continuam sendo entendidas', () => {
+  assert.equal(actParse('Ponto Pivot 3').type, 'point');
+  assert.equal(actParse('Apaga Pivo 5 - Ligado').type, 'delete');
+  assert.equal(actParse('Apaga Pivot 1 (24 h)').type, 'expire');
+  assert.equal(actParse('Apaga Pivot 1 (foto)').type, 'photo_del');
+  assert.equal(actParse('Apaga pontos com mais de 24 h').type, 'expire_batch');
+  assert.equal(actParse('Nuvem: dados de a.kml').type, 'file_add');
+  assert.equal(actParse('Nuvem: a.kml').type, 'file_blob');
+  assert.equal(actParse('Área enviada pelo celular: X').type, 'farm_add');
+  assert.equal(actParse('Merge branch x').type, 'skip');
+});

@@ -11,6 +11,7 @@ import { kvGet, kvSet, kvDel, putPoint, getPoints, deletePoint } from './store.j
 import { loginWithCode, dataRepo } from './auth.js';
 import { syncPending } from './sync.js';
 import { heartbeat, newDeviceId, platform } from './presence.js';
+import { fetchSettings, isKicked, activeAnnouncement, onSettings } from './settings.js';
 import { isExpired, lifeLeft, formatRemaining } from './expiry.js';
 
 const icon = (name) => `<svg class="i" aria-hidden="true"><use href="icons/sprite.svg#${name}"/></svg>`;
@@ -62,6 +63,7 @@ $('#login-form').addEventListener('submit', async (e) => {
       return;
     }
     s.operator = $('#operator').value.trim();
+    s.login_at = new Date().toISOString();
     session = s;
     await kvSet('session', s);
     showApp();
@@ -85,7 +87,59 @@ function showLogin() {
   $('#dock').hidden = true;
   $('#app').hidden = true;
   $('#login').hidden = false;
+  // Link enviado pelo admin (WhatsApp) já vem com o código: index.html?code=ABC-...
+  const code = new URLSearchParams(location.search).get('code');
+  if (code && !$('#code').value) $('#code').value = code.toUpperCase();
   $('#code').focus();
+}
+
+// ---------- Configurações do admin: aviso e desconexão ----------
+function renderAnnouncement() {
+  const a = activeAnnouncement();
+  let dismissed = '';
+  try {
+    dismissed = localStorage.getItem('ps-ann-dismissed') || '';
+  } catch { /* ok */ }
+  const show = !!a && session && dismissed !== a.id;
+  $('#announce').hidden = !show;
+  if (!show) return;
+  $('#announce-text').textContent = a.text;
+  $('#announce').className = `announce reveal ${a.level === 'warn' ? 'warn-level' : ''}`;
+}
+$('#announce-close').addEventListener('click', () => {
+  const a = activeAnnouncement();
+  try {
+    if (a) localStorage.setItem('ps-ann-dismissed', a.id);
+  } catch { /* ok */ }
+  $('#announce').hidden = true;
+});
+// Regras novas do admin (faixas de precisão, validade) aparecem na hora.
+onSettings(() => {
+  renderAnnouncement();
+  if (session) {
+    renderGPS();
+    renderList();
+  }
+});
+
+/** O admin desconectou este celular? Sai do app (os pontos pendentes ficam guardados). */
+async function checkKicked() {
+  if (!session) return;
+  deviceId ||= await kvGet('device_id');
+  if (deviceId && isKicked(deviceId, session.login_at)) {
+    await kvDel('session');
+    session = null;
+    stopWatch?.();
+    showLogin();
+    $('#login-err').textContent = t('ann.kicked');
+  }
+}
+
+async function syncSettings() {
+  if (!session || !navigator.onLine) return;
+  await fetchSettings(dataRepo(session.data_token));
+  renderAnnouncement();
+  await checkKicked();
 }
 
 function showApp() {
@@ -97,6 +151,7 @@ function showApp() {
   renderList();
   trySync();
   startHeartbeat();
+  renderAnnouncement();
   renderCloud();
   sendCloudOutbox().then(() => refreshCloud({ announce: false }));
 }
@@ -108,6 +163,8 @@ let lastCaptureAt = null;
 
 async function sendHeartbeat() {
   if (!session || !navigator.onLine) return;
+  await syncSettings();
+  if (!session) return;
   deviceId ||= (await kvGet('device_id')) || newDeviceId();
   await kvSet('device_id', deviceId);
   const pending = (await getPoints()).filter((p) => !p.synced).length;
@@ -468,7 +525,7 @@ $('#cloud-list').addEventListener('click', async (e) => {
       toast(t('cloud.renamed', { name }));
     } else if (btn.dataset.act === 'delete') {
       if (!confirm(t('cloud.deleteConfirm', { name: meta.name }))) return;
-      await deleteCloudFile(gh, meta);
+      await deleteCloudFile(gh, meta, session);
       li.classList.add('removing');
       cloudFiles = cloudFiles.filter((f) => f.id !== meta.id);
       setTimeout(renderCloud, 300);

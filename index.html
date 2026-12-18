@@ -55,6 +55,12 @@
 
     <!-- App -->
     <section id="app" hidden>
+      <div id="announce" class="announce reveal" role="status" hidden>
+        <svg class="i"><use href="icons/sprite.svg#megaphone"/></svg>
+        <div class="announce-body"><strong data-i18n="ann.title">Aviso do administrador</strong><p id="announce-text"></p></div>
+        <button id="announce-close" class="icon-btn small" type="button" data-i18n-title="ann.close"><svg class="i"><use href="icons/sprite.svg#x"/></svg></button>
+      </div>
+
       <div class="card hero hero-gold reveal">
         <div class="hero-bg" aria-hidden="true"></div>
         <div class="hero-head">

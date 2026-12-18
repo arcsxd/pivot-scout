@@ -95,6 +95,32 @@ Cada ponto (e a foto) é apagado **24 h depois de chegar na nuvem** (`uploaded_a
 - **O celular** tira da lista os pontos enviados há mais de 24 h.
 - Repositório privado: cada execução usa cerca de 1 min do GitHub Actions, ou seja, ~720 min/mês, dentro dos 2000 min grátis.
 
+## Admin (abas)
+
+`admin.html` tem cinco abas:
+
+- **Visão geral:**
+  - números: pontos hoje e em 7 dias, quem está online, pontos pendentes nos celulares, arquivos na nuvem e fazendas;
+  - **mapa ao vivo** com a última posição GPS de cada celular, os pontos e as fazendas;
+  - ranking de pontos por pessoa em 7 dias;
+  - **saúde do sistema:** validade dos tokens, limite da API do GitHub, limpeza automática e celulares com pontos parados.
+- **Equipes:**
+  - quem está online, com **Desconectar** em cada aparelho. Ele sai do app em até 1 minuto e os pontos pendentes ficam no celular;
+  - códigos de equipe, com **enviar pelo WhatsApp** (o link abre o app com o código já preenchido).
+- **Atividade:** linha do tempo de quem capturou, editou, apagou, enviou ou renomeou arquivos e mudou configurações, com filtros.
+- **Relatórios:**
+  - pontos de um período, **inclusive os já apagados em 24 h**, buscados no histórico do repositório;
+  - totais por equipe, operador e fazenda;
+  - **planilha (Excel/CSV)**, **imprimir/salvar PDF** e KML.
+- **Configurações:**
+  - **aviso para os operadores** (aparece no topo do app);
+  - **regras do app:** tempo para apagar os pontos, faixas de precisão do GPS e atualização padrão do painel;
+  - validade dos tokens, trocar token de dados e trocar senha.
+
+**Como funciona por baixo:**
+- Regras, aviso e aparelhos desconectados ficam em `control/settings.json`, no repo de dados.
+- O histórico vem dos commits do repo de dados. Cada gravação usa a mensagem `Ação: alvo — quem [id]`.
+
 ## Quem está online (admin)
 
 Em `admin.html`, o cartão **Quem está online** lista cada aparelho com:

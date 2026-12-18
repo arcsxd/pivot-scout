@@ -39,7 +39,7 @@ const DATA_TOKEN = 'github_pat_DATA_test';
 const SITE_TOKEN = 'github_pat_SITE_test';
 function makeRepo(token, isPrivate) {
   const main = new Map();
-  return { token, private: isPrivate, files: main, branches: { main }, heads: { main: 0 }, trees: new Map(), commits: new Map() };
+  return { token, private: isPrivate, files: main, branches: { main }, heads: { main: 0 }, trees: new Map(), commits: new Map(), log: [] };
 }
 const repos = {
   'arcsxd/pivot-scout-data': makeRepo(DATA_TOKEN, true),
@@ -71,6 +71,32 @@ async function github(route) {
 
   if (rest === '' && method === 'GET') return json(200, { default_branch: 'main', private: repo.private });
 
+  // Histórico de commits (registro de atividade)
+  if (rest === 'commits' && method === 'GET') {
+    const since = url.searchParams.get('since');
+    const until = url.searchParams.get('until');
+    const per = Number(url.searchParams.get('per_page') || 30);
+    const page = Number(url.searchParams.get('page') || 1);
+    const list = repo.log
+      .filter((c) => (!since || c.date >= since) && (!until || c.date <= until))
+      .slice()
+      .reverse()
+      .slice((page - 1) * per, page * per)
+      .map((c) => ({ sha: c.sha, commit: { message: c.message, author: { date: c.date } } }));
+    return json(200, list);
+  }
+  if (rest.startsWith('commits/') && method === 'GET') {
+    const c = repo.log.find((x) => x.sha === rest.slice(8));
+    return c ? json(200, { sha: c.sha, files: [{ filename: c.path, status: c.bytes ? 'added' : 'removed' }] }) : json(404, { message: 'Not Found' });
+  }
+  if (rest.startsWith('contents/') && method === 'GET' && repo.log.some((c) => c.sha === url.searchParams.get('ref'))) {
+    const path = rest.slice('contents/'.length);
+    const idx = repo.log.findIndex((c) => c.sha === url.searchParams.get('ref'));
+    const snap = repo.log.slice(0, idx + 1).reverse().find((c) => c.path === path);
+    if (!snap?.bytes) return json(404, { message: 'Not Found' });
+    return json(200, { type: 'file', path, sha: snap.blob, content: snap.bytes.toString('base64') });
+  }
+
   if (rest.startsWith('contents/')) {
     const path = rest.slice('contents/'.length);
     const branch = (method === 'GET' ? url.searchParams.get('ref') : body?.branch) || 'main';
@@ -100,6 +126,7 @@ async function github(route) {
       const sha = newSha();
       files.set(path, { bytes: Buffer.from(body.content, 'base64'), sha });
       repo.heads[branch]++;
+      if (branch === 'main') repo.log.push({ sha: `c${newSha()}`, message: body.message, date: new Date().toISOString(), path, bytes: Buffer.from(body.content, 'base64'), blob: sha });
       return json(f ? 200 : 201, { content: { sha, path } });
     }
     if (method === 'DELETE') {
@@ -107,6 +134,7 @@ async function github(route) {
       if (body.sha !== f.sha) return json(409, { message: 'sha mismatch' });
       files.delete(path);
       repo.heads[branch]++;
+      if (branch === 'main') repo.log.push({ sha: `c${newSha()}`, message: body.message, date: new Date().toISOString(), path, bytes: null });
       return json(200, { commit: {} });
     }
   }
@@ -200,6 +228,7 @@ try {
   await admin.fill('#pw', ADMIN_PW);
   await admin.click('#login-form button');
   await admin.waitForSelector('#app:not([hidden])');
+  await admin.click('.tab[data-tab=equipes]');
   await admin.fill('#team-label', 'Equipe Sul');
   await admin.click('#new-team button');
   await admin.waitForSelector('#new-code:not([hidden])', { timeout: 20000 });
@@ -621,7 +650,8 @@ try {
   await new Promise((r) => setTimeout(r, 1500));
   assert.ok(repos['arcsxd/pivot-scout-data'].compactions >= 1, 'branch de presença compactada');
   assert.ok([...repos['arcsxd/pivot-scout-data'].branches.presence.keys()].every((k) => k.startsWith('presence/')));
-  await admin2.locator('#presence').scrollIntoViewIfNeeded();
+  await admin2.click('.tab[data-tab=equipes]');
+  await admin2.waitForTimeout(900);
   await admin2.screenshot({ path: join(SHOTS, '9-admin-online.png') });
 
   // Celular sai do app: aparece "Em segundo plano"
@@ -636,6 +666,98 @@ try {
   await admin2.click('#login-form button');
   await admin2.waitForFunction(() => /Em segundo plano/.test(document.querySelector('#presence').textContent), null, { timeout: 20000 });
   log('admin vê quem está online (João no celular, painel no PC) e quem saiu do app');
+
+  // ---------- Admin novo: abas ----------
+  const dataLog = repos['arcsxd/pivot-scout-data'].log;
+  const captures = dataLog.filter((c) => c.message.startsWith('Ponto: ')).length;
+  assert.ok(captures >= 4, 'capturas registradas no histórico: ' + captures);
+  assert.ok(dataLog.some((c) => /^Ponto: Pivot 14 — João · Equipe Pelican \[/.test(c.message)), 'mensagem com quem capturou');
+  // Visão geral
+  await admin2.goto(BASE + 'admin.html?v=2#geral');
+  await admin2.fill('#pw', ADMIN_PW);
+  await admin2.click('#login-form button');
+  await admin2.waitForFunction((n) => document.querySelector('#kpi-today').textContent === String(n), captures, { timeout: 20000 });
+  assert.equal(await admin2.textContent('#kpi-week'), String(captures));
+  await admin2.waitForSelector('#live-map .dev-pin');
+  assert.match(await admin2.textContent('#rank'), /João · Equipe Pelican/);
+  assert.match(await admin2.textContent('#health'), /Token de dados/);
+  assert.match(await admin2.textContent('#health'), /Limite da API|Limpeza automática/);
+  await admin2.screenshot({ path: join(SHOTS, '18-admin-visao-geral.png') });
+  log(`admin: visão geral com ${captures} pontos hoje, mapa ao vivo, ranking e saúde`);
+
+  // Equipes: WhatsApp
+  await admin2.click('.tab[data-tab=equipes]');
+  const wa = await admin2.locator('#teams .wa-btn').first().getAttribute('href');
+  const waText = decodeURIComponent(wa.split('text=')[1]);
+  assert.ok(wa.startsWith('https://wa.me/?text='));
+  assert.ok(waText.includes(`?code=${code}`) && waText.includes(`*${code}*`), waText);
+  await admin2.waitForTimeout(900);
+  await admin2.screenshot({ path: join(SHOTS, '19-admin-equipes.png') });
+  log('admin: link do WhatsApp com o link do app e o código');
+
+  // Celular abre o link com o código já preenchido
+  const fresh = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block' });
+  await wire(fresh);
+  const linkPage = await fresh.newPage();
+  await linkPage.goto(BASE + `index.html?code=${encodeURIComponent(code)}`);
+  await linkPage.waitForSelector('#login:not([hidden])');
+  assert.equal(await linkPage.inputValue('#code'), code);
+  await fresh.close();
+  log('celular: link do WhatsApp abre o app com o código já preenchido');
+
+  // Atividade
+  await admin2.click('.tab[data-tab=atividade]');
+  await admin2.waitForFunction(() => document.querySelector('#activity').textContent.includes('capturou o ponto'), null, { timeout: 15000 });
+  assert.match(await admin2.textContent('#activity'), /João · Equipe Pelican/);
+  assert.match(await admin2.textContent('#activity'), /enviou para a nuvem/);
+  await admin2.screenshot({ path: join(SHOTS, '20-admin-atividade.png') });
+  log('admin: histórico de atividade com quem fez cada ação');
+
+  // Relatórios (inclui pontos já apagados)
+  await admin2.click('.tab[data-tab=relatorios]');
+  await admin2.click('#rep-go');
+  await admin2.waitForSelector('#rep-out:not([hidden])', { timeout: 20000 });
+  const repText = await admin2.textContent('#rep-rows');
+  assert.ok(repText.includes('Pivot 13') && repText.includes('Pivot 12'), 'relatório traz também pontos já apagados');
+  const [csvDl] = await Promise.all([admin2.waitForEvent('download'), admin2.click('#rep-csv')]);
+  const csv = await readFile(await csvDl.path(), 'utf8');
+  assert.ok(csv.startsWith('\ufeffPivot;Latitude;Longitude'));
+  assert.ok(csv.includes('Pivot 14;') && csv.includes('Equipe Pelican;João'));
+  await admin2.screenshot({ path: join(SHOTS, '21-admin-relatorio.png') });
+  log(`admin: relatório com ${csv.trim().split('\n').length - 1} pontos (planilha), incluindo apagados`);
+
+  // Configurações: regras e aviso → celular
+  await admin2.click('.tab[data-tab=config]');
+  await admin2.fill('#rule-good', '2');
+  await admin2.fill('#rule-ok', '4');
+  await admin2.click('#rules-form button[type=submit]');
+  await admin2.waitForFunction(() => document.querySelector('#toast').textContent.includes('Regras salvas'));
+  const stFile = () => JSON.parse(textOf('arcsxd/pivot-scout-data', 'control/settings.json'));
+  assert.equal(stFile().acc_good, 2);
+  await admin2.fill('#ann-text', 'Hoje priorizar a Fazenda Santa Rita.');
+  await admin2.selectOption('#ann-level', 'warn');
+  await admin2.click('#ann-form button[type=submit]');
+  await admin2.waitForFunction(() => document.querySelector('#toast').textContent.includes('Aviso publicado'));
+  assert.equal(stFile().announcement.text, 'Hoje priorizar a Fazenda Santa Rita.');
+  await admin2.screenshot({ path: join(SHOTS, '22-admin-config.png') });
+  await cap.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await cap.waitForFunction(() => !document.querySelector('#announce').hidden, null, { timeout: 15000 });
+  assert.equal(await cap.textContent('#announce-text'), 'Hoje priorizar a Fazenda Santa Rita.');
+  await cap.waitForFunction(() => document.querySelector('#acc').className === 'gauge ok', null, { timeout: 15000 }); // ±3 m vira "razoável" com as regras 2/4 m
+  await cap.evaluate(() => window.scrollTo(0, 0));
+  await cap.screenshot({ path: join(SHOTS, '23-celular-aviso.png') });
+  log('admin: regras e aviso chegam ao celular (aviso no topo, faixas de precisão novas)');
+
+  // Desconectar o celular
+  await admin2.click('.tab[data-tab=equipes]');
+  admin2.once('dialog', (d) => d.accept());
+  await admin2.locator('#presence li', { hasText: 'João' }).locator('button[data-act=kick]').click();
+  await admin2.waitForFunction(() => document.querySelector('#toast').textContent.includes('Aparelho desconectado'));
+  assert.equal(Object.keys(stFile().kicked).length, 1);
+  await cap.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await cap.waitForFunction(() => !document.querySelector('#login').hidden, null, { timeout: 15000 });
+  assert.match(await cap.textContent('#login-err'), /desconectado pelo administrador/);
+  log('admin: desconectar tira o celular do app');
 
   // ---------- 5. Offline com service worker ----------
   const sw = await browser.newContext({ ...devices['Pixel 7'] });

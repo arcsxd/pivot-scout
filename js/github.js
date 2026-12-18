@@ -21,6 +21,19 @@ export const utf8ToB64 = (str) => bytesToB64(new TextEncoder().encode(str));
 export const b64ToUtf8 = (b64) => new TextDecoder().decode(b64ToBytes(b64));
 export const blobToB64 = async (blob) => bytesToB64(new Uint8Array(await blob.arrayBuffer()));
 
+/** Último limite de consultas visto (para a aba de saúde do admin). */
+export const rateInfo = { limit: null, remaining: null, reset: null, tokenExpires: null };
+function noteRate(res) {
+  const h = (k) => res.headers.get(k);
+  if (h('X-RateLimit-Limit')) {
+    rateInfo.limit = Number(h('X-RateLimit-Limit'));
+    rateInfo.remaining = Number(h('X-RateLimit-Remaining'));
+    rateInfo.reset = Number(h('X-RateLimit-Reset')) * 1000;
+  }
+  const exp = h('github-authentication-token-expiration');
+  if (exp) rateInfo.tokenExpires = exp;
+}
+
 export class GitHubError extends Error {
   constructor(status, message) {
     super(message);
@@ -53,6 +66,7 @@ export class GitHub {
       body: body ? JSON.stringify(body) : undefined,
       cache: 'no-store',
     });
+    noteRate(res);
     if (!res.ok && !(raw && res.status === 304)) {
       let msg = res.statusText;
       try {
@@ -86,6 +100,30 @@ export class GitHub {
       return { sha: j.sha, text: b64ToUtf8(j.content || '') };
     } catch (e) {
       if (e.status === 404) return null;
+      throw e;
+    }
+  }
+
+  /**
+   * Lê um JSON com consulta condicional (ETag). Se nada mudou, o GitHub responde
+   * 304 e a consulta não conta no limite. Retorna {sha, data, changed} ou null.
+   */
+  async getJSONCached(path, ref) {
+    const key = `json:${ref || ''}:${path}`;
+    const cached = this.etags.get(key);
+    try {
+      const res = await this.req('GET', this.contentsPath(path, ref), { raw: true, headers: cached ? { 'If-None-Match': cached.etag } : {} });
+      if (res.status === 304 && cached) return { ...cached.value, changed: false };
+      const j = await res.json();
+      const value = { sha: j.sha, data: JSON.parse(b64ToUtf8(j.content || '')) };
+      const etag = res.headers.get('ETag');
+      if (etag) this.etags.set(key, { etag, value });
+      return { ...value, changed: true };
+    } catch (e) {
+      if (e.status === 404) {
+        this.etags.delete(key);
+        return null;
+      }
       throw e;
     }
   }

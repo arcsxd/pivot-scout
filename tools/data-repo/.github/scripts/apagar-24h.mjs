@@ -5,7 +5,14 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
-const TTL_MS = 24 * 60 * 60 * 1000;
+// Tempo definido no admin (control/settings.json → ttl_hours); padrão 24 h.
+let ttlHours = 24;
+try {
+  const cfg = JSON.parse(readFileSync('control/settings.json', 'utf8'));
+  const h = Number(cfg.ttl_hours);
+  if (h >= 1 && h <= 720) ttlHours = h;
+} catch { /* sem configuração: 24 h */ }
+const TTL_MS = ttlHours * 60 * 60 * 1000;
 const now = Date.now();
 const dir = 'points';
 const gone = [];
@@ -30,4 +37,5 @@ if (existsSync(dir)) {
   }
 }
 
+console.log(`Validade: ${ttlHours} h`);
 console.log(gone.length ? `Apagados ${gone.length}: ${gone.join(', ')}` : 'Nenhum ponto vencido.');

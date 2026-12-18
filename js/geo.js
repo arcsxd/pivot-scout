@@ -1,4 +1,4 @@
-import { ACC_GOOD, ACC_OK } from './config.js';
+import { getSettings } from './settings.js';
 import { t } from './i18n.js';
 
 /** Acompanha a posição em alta precisão. Retorna função para parar. */
@@ -24,8 +24,9 @@ export function watchPosition(onPos, onErr) {
 
 export function accuracyLevel(acc) {
   if (acc == null || Number.isNaN(acc)) return 'none';
-  if (acc <= ACC_GOOD) return 'good';
-  if (acc <= ACC_OK) return 'ok';
+  const { acc_good, acc_ok } = getSettings();
+  if (acc <= acc_good) return 'good';
+  if (acc <= acc_ok) return 'ok';
   return 'bad';
 }
 
