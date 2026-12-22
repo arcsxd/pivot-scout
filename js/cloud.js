@@ -17,6 +17,22 @@ export function extOf(name) {
   return m ? m[1].toLowerCase() : null;
 }
 
+/**
+ * Reconhece KML/KMZ pelo conteúdo quando o nome não ajuda (ex.: "area.kml.txt",
+ * "arquivo.xml", "download"). Devolve um File com a extensão certa, ou o próprio
+ * arquivo quando não for KML/KMZ (a validação recusa depois).
+ */
+export async function normalizeFile(file) {
+  if (extOf(file.name)) return file;
+  const head = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
+  const isZip = head[0] === 0x50 && head[1] === 0x4b;
+  const text = isZip ? '' : new TextDecoder().decode(head);
+  const ext = isZip ? 'kmz' : /<kml[\s>]/i.test(text) ? 'kml' : null;
+  if (!ext) return file;
+  const base = file.name.replace(/\.(txt|xml|zip|bin|octet-stream)$/i, '').replace(/\.(kml|kmz)$/i, '') || 'arquivo';
+  return new File([file], `${base}.${ext}`, { type: ext === 'kml' ? MIME.kml : MIME.kmz });
+}
+
 /** Confere tipo, tamanho e se o KML abre. Lança erro com mensagem curta (chave i18n). */
 export async function validateFile(file) {
   if (!extOf(file.name)) throw new Error('cloud.errType');

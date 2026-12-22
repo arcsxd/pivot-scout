@@ -8,7 +8,7 @@ import { loginWithCode, loginAdmin, dataRepo } from './auth.js';
 import { readFarmFile, farmLabel } from './kml.js';
 import { msg, whoOf } from './activity.js';
 import { fetchSettings, getSettings, isKicked } from './settings.js';
-import { validateFile, uploadFile, listFiles, fetchFile, deleteFile as deleteCloudFile, saveToDevice, newCloudId, cleanName, renameFile } from './cloud.js';
+import { normalizeFile, validateFile, uploadFile, listFiles, fetchFile, deleteFile as deleteCloudFile, saveToDevice, newCloudId, cleanName, renameFile } from './cloud.js';
 import { fileItemHtml } from './cloudui.js';
 import { heartbeat, newDeviceId, platform } from './presence.js';
 import { isExpired, lifeLeft, formatRemaining } from './expiry.js';
@@ -392,7 +392,8 @@ $('#cloud-file').addEventListener('change', async (e) => {
   btn.disabled = true;
   btn.lastElementChild.textContent = t('cloud.uploading');
   try {
-    for (const file of list) {
+    for (const picked of list) {
+      const file = await normalizeFile(picked);
       try {
         await validateFile(file);
       } catch (e2) {

@@ -610,6 +610,18 @@ try {
   assert.equal(dataRepoFiles().length, 6);
   log('sem internet o arquivo fica na fila e sobe quando a conexão volta');
 
+  // Arquivo sem extensão .kml (ex.: salvo pelo WhatsApp como .txt) é reconhecido pelo conteúdo; fila pode ser cancelada
+  await phone.setOffline(true);
+  await cap.setInputFiles('#cloud-file', { name: 'pivos-whatsapp.txt', mimeType: 'text/plain', buffer: kmlBytes });
+  await cap.waitForFunction(() => document.querySelector('#cloud-list').textContent.includes('pivos-whatsapp.kml'));
+  assert.equal(await cap.getAttribute('#cloud-file', 'accept'), null, 'celular não filtra tipos (iPhone deixava KML acinzentado)');
+  cap.once('dialog', (d) => d.accept());
+  await cap.locator('#cloud-list .file-item', { hasText: 'pivos-whatsapp.kml' }).locator('button[data-act=cancel]').click();
+  await cap.waitForFunction(() => !document.querySelector('#cloud-list').textContent.includes('pivos-whatsapp'));
+  await phone.setOffline(false);
+  assert.equal(dataRepoFiles().length, 6);
+  log('celular: KML salvo como .txt é reconhecido pelo conteúdo; envio na fila pode ser cancelado');
+
   // Apagar e validade de 24 h
   await panel.waitForFunction(() => document.querySelector('#cloud-count').textContent === '3', null, { timeout: 25000 });
   await panel.click('#cloud-btn');

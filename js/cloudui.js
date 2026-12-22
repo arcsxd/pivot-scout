@@ -21,7 +21,7 @@ export function fileItemHtml(m, { queued = false, canShare = false, isNew = fals
     </div>
     ${
       queued
-        ? ''
+        ? `<div class="file-actions"><button class="icon-btn small danger" data-act="cancel" type="button" title="${escapeHtml(t('cloud.cancel'))}">${icon('x')}</button></div>`
         : `<div class="file-actions">
       <button class="icon-btn small" data-act="download" type="button" title="${escapeHtml(t('cloud.download'))}">${icon('download')}</button>
       <button class="icon-btn small" data-act="view" type="button" title="${escapeHtml(t('cloud.view'))}">${icon('map')}</button>

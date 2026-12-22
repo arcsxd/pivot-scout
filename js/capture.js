@@ -3,7 +3,7 @@ import { applyI18n, bindLangToggle, t } from './i18n.js';
 import { $, bindThemeToggle, compressImage, copyText, escapeHtml, formatDate, registerSW, toast } from './ui.js';
 import { watchPosition, accuracyLevel, formatAccuracy, pointAccClass, pointAccText } from './geo.js';
 import { openPicker } from './mappick.js';
-import { validateFile, uploadFile, listFiles, fetchFile, deleteFile as deleteCloudFile, saveToDevice, newCloudId, cleanName, renameFile } from './cloud.js';
+import { normalizeFile, validateFile, uploadFile, listFiles, fetchFile, deleteFile as deleteCloudFile, saveToDevice, newCloudId, cleanName, renameFile } from './cloud.js';
 import { fileItemHtml } from './cloudui.js';
 import { readFarmFile } from './kml.js';
 import { formatLatLng } from './export.js';
@@ -459,9 +459,10 @@ async function sendCloudOutbox() {
 $('#cloud-upload').addEventListener('click', () => $('#cloud-file').click());
 $('#cloud-refresh').addEventListener('click', () => refreshCloud());
 $('#cloud-file').addEventListener('change', async (e) => {
-  const file = e.target.files?.[0];
+  const picked = e.target.files?.[0];
   e.target.value = '';
-  if (!file) return;
+  if (!picked) return;
+  const file = await normalizeFile(picked);
   const err = $('#cloud-err');
   const btn = $('#cloud-upload');
   err.textContent = '';
@@ -492,6 +493,14 @@ $('#cloud-list').addEventListener('click', async (e) => {
   const btn = e.target.closest('button[data-act]');
   if (!btn) return;
   const li = btn.closest('li');
+  if (btn.dataset.act === 'cancel') {
+    // Tira da fila um envio que não saiu (ex.: arquivo com erro).
+    if (!confirm(t('cloud.cancelConfirm'))) return;
+    await kvSet(CLOUD_OUTBOX, ((await kvGet(CLOUD_OUTBOX)) || []).filter((q) => q.id !== li.dataset.id));
+    li.classList.add('removing');
+    setTimeout(renderCloud, 300);
+    return;
+  }
   const meta = cloudFiles.find((f) => f.id === li.dataset.id);
   if (!meta) return;
   cloudNew.delete(meta.id);
