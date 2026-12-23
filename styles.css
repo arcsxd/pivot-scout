@@ -1189,7 +1189,14 @@ dialog::backdrop { background: var(--backdrop); }
 /* Listas e arquivos */
 .list > li { border-top-color: var(--line); }
 .file-ico { color: var(--brand-ink); box-shadow: inset 0 -10px 0 rgb(0 0 0 / 0.15), 0 0 14px -4px var(--gold-glow); }
+.file-ico.k-map { background: var(--brand); }
 .file-ico.kmz { background: var(--accent); }
+.file-ico.k-img { background: #3b82f6; color: #fff; }
+.file-ico.k-pdf { background: #dc2626; color: #fff; }
+.file-ico.k-sheet { background: #16a34a; color: #fff; }
+.file-ico.k-doc { background: #6366f1; color: #fff; }
+.file-ico.k-zip { background: #78716c; color: #fff; }
+.file-ico.k-other { background: var(--surface-3); color: var(--ink-2); }
 .empty-state .i { color: var(--gold); opacity: 0.8; }
 .state.sent { box-shadow: inset 0 0 0 1px rgb(61 220 132 / 0.3); }
 .state.waiting { box-shadow: inset 0 0 0 1px var(--gold-line); }

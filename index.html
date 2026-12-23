@@ -100,10 +100,10 @@
           <button id="cloud-refresh" class="icon-btn small" type="button" data-i18n-title="panel.refresh"><svg class="i"><use href="icons/sprite.svg#refresh"/></svg></button>
         </div>
         <p class="muted small-text" data-i18n="cloud.lead"></p>
-        <!-- Sem "accept": no iPhone, filtrar por .kml/.kmz deixa esses arquivos acinzentados no app Arquivos. O app confere o tipo depois. -->
+        <!-- Aceita qualquer arquivo (sem "accept"; no iPhone o filtro deixava arquivos acinzentados). -->
         <input id="cloud-file" class="file-hidden" type="file">
         <div class="upload-zone">
-          <button id="cloud-upload" class="btn" type="button"><svg class="i"><use href="icons/sprite.svg#upload"/></svg><span data-i18n="cloud.upload">Enviar KML/KMZ</span></button>
+          <button id="cloud-upload" class="btn" type="button"><svg class="i"><use href="icons/sprite.svg#upload"/></svg><span data-i18n="cloud.upload">Enviar arquivo</span></button>
         </div>
         <p id="cloud-err" class="error" role="alert"></p>
         <ul id="cloud-list" class="file-list"></ul>

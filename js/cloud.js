@@ -1,6 +1,6 @@
-// Nuvem de arquivos KML/KMZ, compartilhada entre celular e painel.
+// Nuvem de arquivos (qualquer tipo), compartilhada entre celular e painel.
 // Cada arquivo fica no repo de dados como:
-//   files/<id>.kml|kmz  → o arquivo original (é o que se baixa)
+//   files/<id>.<ext>    → o arquivo original (é o que se baixa)
 //   files/<id>.json     → dados: nome, tamanho, quem enviou, quando
 // Os arquivos são permanentes: só saem quando alguém apaga.
 import { blobToB64, utf8ToB64 } from './github.js';
@@ -12,10 +12,14 @@ const whoStr = (who) => (typeof who === 'string' ? who : [who?.operator, who?.te
 export const MAX_BYTES = 25 * 1024 * 1024;
 const MIME = { kml: 'application/vnd.google-earth.kml+xml', kmz: 'application/vnd.google-earth.kmz' };
 
+/** Extensão do arquivo em minúsculas (só letras e números, até 10), ou null. */
 export function extOf(name) {
-  const m = /\.(kml|kmz)$/i.exec(name || '');
+  const m = /\.([a-z0-9]{1,10})$/i.exec(name || '');
   return m ? m[1].toLowerCase() : null;
 }
+
+/** KML/KMZ podem ser vistos no mapa. */
+export const isMapFile = (metaOrName) => ['kml', 'kmz'].includes(typeof metaOrName === 'string' ? extOf(metaOrName) : metaOrName?.ext);
 
 /**
  * Reconhece KML/KMZ pelo conteúdo quando o nome não ajuda (ex.: "area.kml.txt",
@@ -23,7 +27,9 @@ export function extOf(name) {
  * arquivo quando não for KML/KMZ (a validação recusa depois).
  */
 export async function normalizeFile(file) {
-  if (extOf(file.name)) return file;
+  // Só tenta adivinhar quando o nome não diz que é KML/KMZ e parece texto/zip genérico.
+  if (isMapFile(file.name)) return file;
+  if (extOf(file.name) && !/\.(txt|xml|zip|bin)$/i.test(file.name)) return file;
   const head = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
   const isZip = head[0] === 0x50 && head[1] === 0x4b;
   const text = isZip ? '' : new TextDecoder().decode(head);
@@ -33,12 +39,16 @@ export async function normalizeFile(file) {
   return new File([file], `${base}.${ext}`, { type: ext === 'kml' ? MIME.kml : MIME.kmz });
 }
 
-/** Confere tipo, tamanho e se o KML abre. Lança erro com mensagem curta (chave i18n). */
+/** Aceita qualquer tipo de arquivo; só confere o tamanho e se não está vazio. Lança erro (chave i18n). */
 export async function validateFile(file) {
-  if (!extOf(file.name)) throw new Error('cloud.errType');
+  if (!file.size) throw new Error('cloud.errEmpty');
   if (file.size > MAX_BYTES) throw new Error('cloud.errSize');
+}
+
+/** Lê o KML/KMZ para mostrar no mapa (só para esses tipos). */
+export async function readMapFile(file) {
   try {
-    await readFarmFile(file);
+    return await readFarmFile(file);
   } catch {
     throw new Error('cloud.errInvalid');
   }
@@ -53,7 +63,7 @@ export function newCloudId() {
 
 /** Envia o arquivo e os dados. Retorna os dados gravados. */
 export async function uploadFile(gh, { id, file, who, from }) {
-  const ext = extOf(file.name);
+  const ext = extOf(file.name) || 'bin';
   const path = `files/${id}.${ext}`;
   await gh.upsert(path, await blobToB64(file), msg('file_blob', file.name, whoStr(who), id));
   const meta = {
@@ -61,6 +71,7 @@ export async function uploadFile(gh, { id, file, who, from }) {
     name: file.name,
     path,
     ext,
+    type: file.type || MIME[ext] || '',
     size: file.size,
     uploaded_at: new Date().toISOString(),
     from,
@@ -104,7 +115,9 @@ export function cleanName(input, ext) {
     .replace(/\s+/g, ' ')
     .trim();
   if (!name) return null;
-  if (!new RegExp(`\\.${ext}$`, 'i').test(name)) name = `${name.replace(/\.(kml|kmz)$/i, '')}.${ext}`;
+  if (!ext || ext === 'bin') return name.slice(0, 120);
+  // Mantém a extensão original (troca uma extensão diferente digitada por engano).
+  if (!new RegExp(`\\.${ext}$`, 'i').test(name)) name = `${name.replace(/\.[a-z][a-z0-9]{1,9}$/i, '')}.${ext}`;
   return name.length > 120 ? `${name.slice(0, 120 - ext.length - 1)}.${ext}` : name;
 }
 
@@ -128,7 +141,7 @@ export async function renameFile(gh, meta, newName, who) {
 /** Baixa o arquivo original como File (com o nome original). */
 export async function fetchFile(gh, meta) {
   const blob = await gh.getRawBlob(meta.path);
-  return new File([blob], meta.name, { type: MIME[meta.ext] || 'application/octet-stream' });
+  return new File([blob], meta.name, { type: meta.type || MIME[meta.ext] || 'application/octet-stream' });
 }
 
 export async function deleteFile(gh, meta, who = '') {

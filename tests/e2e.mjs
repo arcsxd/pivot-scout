@@ -517,9 +517,9 @@ try {
   const kmzBytes = await readFile(join(ROOT, 'tests/fixtures/fazenda.kmz'));
   const kmlBytes = await readFile(join(ROOT, 'tests/fixtures/fazenda.kml'));
 
-  // Tipo errado é recusado
-  await cap.setInputFiles('#cloud-file', join(ROOT, 'icons/icon.svg'));
-  await cap.waitForFunction(() => document.querySelector('#cloud-err').textContent.includes('.kml'));
+  // Arquivo vazio é recusado (qualquer outro tipo é aceito)
+  await cap.setInputFiles('#cloud-file', { name: 'vazio.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0) });
+  await cap.waitForFunction(() => document.querySelector('#cloud-err').textContent.includes('vazio'));
   assert.equal(dataRepoFiles().length, 0);
 
   // Celular envia KMZ
@@ -641,6 +641,24 @@ try {
   assert.ok(dataR.files.has(kmzPath) && dataR.files.has(oldMetaPath), 'arquivos da nuvem são permanentes');
   assert.ok(!(await panel.locator('#cloud-list').textContent()).includes('apaga em'));
   log('apagar remove da nuvem; arquivos com mais de 24 h continuam (permanentes)');
+
+  // Qualquer tipo de arquivo: foto do celular chega ao painel e baixa igual
+  const png = await readFile(join(ROOT, 'icons/icon-192.png'));
+  await cap.setInputFiles('#cloud-file', { name: 'foto do pivô.png', mimeType: 'image/png', buffer: png });
+  await cap.waitForFunction(() => document.querySelector('#cloud-list').textContent.includes('foto do pivô.png') && !document.querySelector('#cloud-list').textContent.includes('Na fila'), null, { timeout: 20000 });
+  const pngPath = dataRepoFiles().find((k) => k.endsWith('.png'));
+  assert.ok(pngPath && repos['arcsxd/pivot-scout-data'].files.get(pngPath).bytes.equals(png));
+  assert.equal(await cap.locator('#cloud-list .file-item', { hasText: 'foto do pivô.png' }).locator('button[data-act=view]').count(), 0, 'sem "ver no mapa" para foto');
+  await panel.click('#refresh');
+  await panel.click('#cloud-btn');
+  await panel.waitForFunction(() => document.querySelector('#cloud-list').textContent.includes('foto do pivô.png'), null, { timeout: 15000 });
+  const [pngDl] = await Promise.all([panel.waitForEvent('download'), panel.locator('#cloud-list .file-item', { hasText: 'foto do pivô.png' }).locator('button[data-act=download]').click()]);
+  assert.equal(pngDl.suggestedFilename(), 'foto do pivô.png');
+  assert.ok((await readFile(await pngDl.path())).equals(png));
+  await panel.waitForTimeout(500);
+  await panel.screenshot({ path: join(SHOTS, '24-painel-nuvem-qualquer.png') });
+  await panel.click('#cloud-x');
+  log('nuvem aceita qualquer arquivo: foto enviada pelo celular baixa igual no PC (sem botão de mapa)');
 
   // ---------- Admin: quem está online ----------
   const presenceFiles = () => [...(repos['arcsxd/pivot-scout-data'].branches.presence?.keys() || [])].filter((k) => k.startsWith('presence/'));
