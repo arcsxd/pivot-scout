@@ -1,31 +1,37 @@
-// Novidades da versão: aparecem uma única vez depois que o app atualiza.
+// Novidades da versão: aparecem uma única vez depois que o app atualiza,
+// só no app do celular (operador).
 // AO PUBLICAR UMA VERSÃO NOVA: acrescente uma entrada no topo (mesmo número
-// de APP_VERSION em config.js), com frases curtas para o operador.
+// de APP_VERSION em config.js), com frases curtas e SÓ o que muda para o
+// operador no celular. Nada de admin, painel do PC ou detalhes técnicos.
+// Versão sem nada para o operador: entrada com pt: [] (a janela não abre).
 import { APP_VERSION } from './config.js';
 import { getLang, t } from './i18n.js';
 const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 export const CHANGELOG = [
   {
-    v: 'v22',
+    v: 'v23',
     pt: [
-      'Cada equipe agora vê só as fazendas dela, no painel e no celular.',
-      'O admin escolhe no painel qual equipe vê cada KML de fazenda (ou todas as equipes).',
-      'Novidades da versão: esta janela aparece uma vez sempre que o app atualizar.',
+      'Dá para dar zoom na miniatura do mapa com dois dedos ou nos botões + e −. Um toque nela abre o mapa em tela cheia.',
+      'A tela inicial não amplia mais sem querer ao encostar dois dedos ou tocar duas vezes.',
     ],
     en: [
-      'Each team now sees only its own farms, on the panel and on the phone.',
-      'The admin chooses on the panel which team sees each farm KML (or all teams).',
-      "What's new: this window shows once whenever the app updates.",
+      'You can zoom the map thumbnail with two fingers or the + and − buttons. Tap it to open the full map.',
+      'The home screen no longer zooms by accident with two fingers or a double tap.',
     ],
+  },
+  {
+    v: 'v22',
+    pt: ['O mapa mostra só as fazendas da sua equipe.'],
+    en: ["The map shows only your team's farms."],
   },
   {
     v: 'v21',
     pt: [
-      'Miniatura do mapa na tela inicial do celular: toque nela para abrir o mapa em tela cheia.',
+      'Miniatura do mapa na tela inicial: toque nela para abrir o mapa em tela cheia.',
       'Longe da fazenda, o mapa abre mostrando a fazenda. Botão novo "Ver fazendas".',
     ],
-    en: ['Map thumbnail on the phone home screen: tap it to open the full map.', 'Far from the farm, the map opens showing the farm. New "Show farms" button.'],
+    en: ['Map thumbnail on the home screen: tap it to open the full map.', 'Far from the farm, the map opens showing the farm. New "Show farms" button.'],
   },
   {
     v: 'v20',
@@ -52,7 +58,7 @@ const num = (v) => Number(String(v || '').replace(/\D/g, '')) || 0;
 export function unseenNotes(seen, current = APP_VERSION, log = CHANGELOG) {
   if (num(seen) >= num(current)) return [];
   const from = seen ? num(seen) : num(current) - 1;
-  return log.filter((e) => num(e.v) > from && num(e.v) <= num(current)).sort((a, b) => num(b.v) - num(a.v)).slice(0, 3);
+  return log.filter((e) => e.pt?.length && num(e.v) > from && num(e.v) <= num(current)).sort((a, b) => num(b.v) - num(a.v)).slice(0, 3);
 }
 
 function readSeen() {

@@ -332,14 +332,18 @@ export async function startMiniMap(o) {
     mini = L.map('mini-map', {
       zoomControl: false,
       attributionControl: false,
+      // Um dedo rola a tela; dois dedos dão zoom (em volta do centro, para
+      // continuar seguindo a posição). Um toque abre o mapa grande.
       dragging: false,
-      touchZoom: false,
-      scrollWheelZoom: false,
+      touchZoom: 'center',
+      scrollWheelZoom: 'center',
       doubleClickZoom: false,
       boxZoom: false,
       keyboard: false,
       zoomSnap: 0.5,
     }).setView([-15.8, -47.9], 4);
+    L.control.zoom({ position: 'bottomright' }).addTo(mini);
+    mini.on('click', () => opts.onOpen?.());
     L.tileLayer(TILE_URL, { maxZoom: 20, maxNativeZoom: 19 }).addTo(mini);
     miniFarmLayer = L.layerGroup().addTo(mini);
     miniAcc = L.circle([0, 0], { radius: 0, color: '#3b82f6', weight: 1, fillColor: '#3b82f6', fillOpacity: 0.16, interactive: false });
@@ -380,7 +384,8 @@ function refreshMini(reframe = false) {
   // Perto da fazenda: segue a posição. Longe ou sem GPS: mostra as fazendas.
   if (gps && !farFromFarms(gps)) {
     if (reframe || !miniCenter || distanceM(miniCenter, gps) > 25) {
-      mini.setView([gps.lat, gps.lng], 15, { animate: false });
+      // Mantém o zoom que a pessoa escolheu enquanto segue a posição.
+      mini.setView([gps.lat, gps.lng], miniCenter ? mini.getZoom() : 15, { animate: false });
       miniCenter = { lat: gps.lat, lng: gps.lng };
     }
   } else if (reframe || miniCenter) {

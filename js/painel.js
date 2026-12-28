@@ -6,7 +6,6 @@ import { accuracyLevel, formatAccuracy, pointAccClass, pointAccText } from './ge
 import { formatLatLng, toGeoJSON, toKML } from './export.js';
 import { loginWithCode, loginAdmin, dataRepo, loadPublicJSON } from './auth.js';
 import { farmTeamId, farmVisibleTo } from './farms.js';
-import { showWhatsNew } from './changelog.js';
 import { readFarmFile, farmLabel } from './kml.js';
 import { msg, whoOf } from './activity.js';
 import { fetchSettings, getSettings, isKicked } from './settings.js';
@@ -98,7 +97,6 @@ function showApp() {
   applyAdminSettings().then(() => session && load()).then(schedule);
   panelHeartbeat();
   setInterval(panelHeartbeat, 120000);
-  showWhatsNew(); // uma vez depois de cada atualização
 }
 
 /** Equipes (id e nome) do teams.json público, para o admin escolher a dona da fazenda. */

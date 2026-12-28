@@ -1,7 +1,7 @@
 // Service worker: deixa o app abrir sem internet.
 // Ao publicar mudanças, aumente VERSION para os celulares pegarem a versão nova
 // (e APP_VERSION em js/config.js, com uma entrada nova em js/changelog.js).
-const VERSION = 'ps-v22';
+const VERSION = 'ps-v23';
 const TILES = 'ps-tiles'; // mapa offline (js/tiles.js); fica entre versões // nunca reutilize um número já publicado
 const SHELL = [
   './',

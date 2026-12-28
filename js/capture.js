@@ -379,11 +379,11 @@ async function refreshFarms() {
 
 async function startMap() {
   shownFarms = ((await kvGet('farms')) || []).filter((f) => farmVisibleTo(f, session));
-  await startMiniMap({ gps: () => current, farms: shownFarms, points: await livePoints() });
+  await startMiniMap({ gps: () => current, farms: shownFarms, points: await livePoints(), onOpen: openFullMap });
   refreshFarms();
 }
 
-$('#mini-open').addEventListener('click', async () => {
+async function openFullMap() {
   vibrate(10);
   openOpMap({
     gps: () => current,
@@ -392,7 +392,12 @@ $('#mini-open').addEventListener('click', async () => {
     onMark: (center) => openMarkPicker(center),
   });
   refreshFarms(); // fazendas novas do painel entram em segundo plano
-});
+}
+$('#mini-open').addEventListener('click', openFullMap);
+
+// Tela do app sem zoom (pinça ou toque duplo); os mapas têm zoom próprio.
+document.documentElement.classList.add('no-page-zoom');
+for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }); // iPhone
 
 async function openMarkPicker(center) {
   openPicker({

@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Pivot Scout</title>
   <meta name="description" content="Captura da coordenada da ponta externa do pivot para o PlaneView.">
   <meta name="theme-color" content="#f7f3e9" media="(prefers-color-scheme: light)">
@@ -89,16 +89,17 @@
       </div>
 
       <!-- Miniatura do mapa: sempre aberta; um toque abre o mapa do operador -->
-      <button id="mini-open" class="mini-card reveal" style="--i:1" type="button" data-i18n-title="op.title">
+      <!-- Dois dedos dão zoom no mapa; um toque no mapa (ou em "Abrir mapa") abre em tela cheia -->
+      <div id="mini-card" class="mini-card reveal" style="--i:1">
         <div id="mini-map" aria-hidden="true"></div>
         <span class="mini-shade" aria-hidden="true"></span>
-        <span class="mini-expand"><svg class="i"><use href="icons/sprite.svg#map"/></svg><span data-i18n="mini.open">Abrir mapa</span></span>
+        <button id="mini-open" class="mini-expand" type="button" data-i18n-title="op.title"><svg class="i"><use href="icons/sprite.svg#map"/></svg><span data-i18n="mini.open">Abrir mapa</span></button>
         <span class="mini-info">
           <span class="mini-eyebrow" data-i18n="op.here">Você está em</span>
           <strong id="mini-where">—</strong>
           <span id="mini-sub"></span>
         </span>
-      </button>
+      </div>
 
       <div class="points-head reveal" style="--i:1">
         <h2 data-i18n="list.title">Meus pontos</h2>

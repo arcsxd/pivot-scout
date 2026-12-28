@@ -210,4 +210,7 @@ test('novidades: aparecem uma vez, só as que a pessoa não viu', () => {
   assert.deepEqual(unseenNotes('v10', 'v22').length, 3, 'no máximo 3');
   assert.deepEqual(unseenNotes('v22', 'v22'), []);
   assert.deepEqual(unseenNotes(null, 'v22').map((e) => e.v), ['v22'], 'primeiro uso: só a atual');
+  const log = [{ v: 'v3', pt: [] }, { v: 'v2', pt: ['x'] }];
+  assert.deepEqual(unseenNotes('v1', 'v3', log).map((e) => e.v), ['v2'], 'versão sem nada para o operador não aparece');
+  assert.deepEqual(unseenNotes('v2', 'v3', log), []);
 });

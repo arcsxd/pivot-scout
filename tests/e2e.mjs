@@ -506,8 +506,25 @@ try {
   await cap.waitForFunction(() => window.__pivotMiniMap && document.querySelector('#mini-where').textContent === 'Talhão 1', null, { timeout: 15000 });
   assert.equal(await cap.textContent('#mini-sub'), 'Fazenda Santa Rita');
   assert.equal(await cap.locator('#map-btn').count(), 0, 'sem o botão antigo na barra');
-  await cap.locator('#mini-open').scrollIntoViewIfNeeded();
+  await cap.locator('#mini-card').scrollIntoViewIfNeeded();
   await cap.screenshot({ path: join(SHOTS, '09b-celular-miniatura.png') });
+  // Tela do app sem zoom; a miniatura dá zoom (botões/pinça) e um toque nela abre o mapa
+  assert.match(await cap.getAttribute('meta[name=viewport]', 'content'), /maximum-scale=1, user-scalable=no/);
+  assert.equal(await cap.evaluate(() => getComputedStyle(document.body).touchAction), 'pan-x pan-y');
+  assert.equal(await cap.evaluate(() => getComputedStyle(document.querySelector('#mini-map')).touchAction), 'pan-x pan-y', 'um dedo rola a tela, dois dão zoom');
+  const z0 = await cap.evaluate(() => window.__pivotMiniMap.getZoom());
+  await cap.click('#mini-card .leaflet-control-zoom-in');
+  await cap.waitForFunction((z) => window.__pivotMiniMap.getZoom() > z, z0);
+  const z1 = await cap.evaluate(() => window.__pivotMiniMap.getZoom());
+  await phone.setGeolocation({ latitude: -15.7792, longitude: -47.9301, accuracy: 3 }); // andou ~25 m
+  await cap.waitForTimeout(800);
+  assert.equal(await cap.evaluate(() => window.__pivotMiniMap.getZoom()), z1, 'seguir a posição mantém o zoom escolhido');
+  await cap.locator('#mini-map').click({ position: { x: 60, y: 60 } });
+  await cap.waitForSelector('#op-map[open]');
+  assert.ok(await cap.locator('#op-map .leaflet-control-zoom-in').count(), 'mapa grande com zoom');
+  await cap.click('#op-close');
+  await phone.setGeolocation({ latitude: -15.7790, longitude: -47.9300, accuracy: 3 });
+  log('tela do app sem zoom; miniatura com zoom e toque para abrir o mapa grande');
   await cap.click('#mini-open');
   await cap.waitForSelector('#op-map[open]');
   await cap.waitForFunction(() => window.__pivotOpMap);
@@ -890,7 +907,8 @@ try {
   await wn.fill('#operator', 'Ana');
   await wn.click('#login-form button');
   await wn.waitForSelector('#whats-new[open]');
-  assert.match(await wn.textContent('#whats-new'), new RegExp(`${APP_VERSION}[\\s\\S]*Cada equipe agora vê só as fazendas dela[\\s\\S]*v21[\\s\\S]*Miniatura do mapa`));
+  assert.match(await wn.textContent('#whats-new'), new RegExp(`${APP_VERSION}[\\s\\S]*zoom na miniatura[\\s\\S]*v22[\\s\\S]*fazendas da sua equipe[\\s\\S]*v21[\\s\\S]*Miniatura do mapa`));
+  assert.doesNotMatch(await wn.textContent('#whats-new'), /admin|painel/i, 'só o que é do operador');
   assert.doesNotMatch(await wn.textContent('#whats-new'), /v20/, 'não repete o que já viu');
   await wn.screenshot({ path: join(SHOTS, '22-celular-novidades.png') });
   await wn.click('#wn-ok');
@@ -904,6 +922,16 @@ try {
   await wn.waitForSelector('#op-map[open]');
   await wn.waitForFunction(() => document.querySelectorAll('#op-map .farm-label').length > 0, null, { timeout: 15000 });
   assert.equal(await wn.locator('#op-map .farm-label', { hasText: 'Talhão 1' }).count(), 1, 'Norte não vê a fazenda da Pelican');
+  // Painel do PC não mostra as novidades (são só do app do celular)
+  const wnPanel = await wnCtx.newPage();
+  await wnPanel.goto(BASE + 'painel.html');
+  await wnPanel.evaluate(() => localStorage.setItem('ps-seen-version', 'v20'));
+  await wnPanel.reload();
+  await wnPanel.fill('#code', codeNorte);
+  await wnPanel.click('#login-form button');
+  await wnPanel.waitForSelector('#app:not([hidden])');
+  await wnPanel.waitForTimeout(800);
+  assert.equal(await wnPanel.locator('#whats-new').count(), 0, 'painel sem janela de novidades');
   await wnCtx.close();
   log('novidades da versão aparecem uma vez depois de atualizar, só com o que a pessoa não viu');
 
