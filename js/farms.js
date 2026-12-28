@@ -1,6 +1,6 @@
-// Fazenda por equipe: cada KML de fazenda pertence a uma equipe (team_id),
-// ou a todas (team_id: null). O admin vê todas; cada equipe vê só as suas
-// e as marcadas para todas.
+// Fazenda e arquivo da nuvem por equipe: cada KML de fazenda (e cada arquivo
+// da nuvem) pertence a uma equipe (team_id), ou a todas (team_id: null).
+// O admin vê tudo; cada equipe vê só os seus e os marcados para todas.
 //
 // Fazendas antigas (sem o campo team_id) eram gravadas só com o team_label de
 // quem importou: ficam com essa equipe; importadas pelo admin, com todas.
@@ -18,3 +18,7 @@ export function farmVisibleTo(farm, session) {
   if ('team_id' in farm) return farm.team_id == null || farm.team_id === session.team_id;
   return !farm.team_label || farm.team_label === 'Admin' || farm.team_label === session.team_label;
 }
+
+// Mesma regra para os arquivos da nuvem.
+export const ownerTeamId = farmTeamId;
+export const visibleTo = farmVisibleTo;

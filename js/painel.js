@@ -9,7 +9,7 @@ import { farmTeamId, farmVisibleTo } from './farms.js';
 import { readFarmFile, farmLabel } from './kml.js';
 import { msg, whoOf } from './activity.js';
 import { fetchSettings, getSettings, isKicked } from './settings.js';
-import { normalizeFile, validateFile, uploadFile, listFiles, fetchFile, deleteFile as deleteCloudFile, saveToDevice, newCloudId, cleanName, renameFile } from './cloud.js';
+import { normalizeFile, validateFile, uploadFile, setFileTeam, listFiles, fetchFile, deleteFile as deleteCloudFile, saveToDevice, newCloudId, cleanName, renameFile } from './cloud.js';
 import { fileItemHtml } from './cloudui.js';
 import { heartbeat, newDeviceId, platform } from './presence.js';
 import { isExpired, lifeLeft, formatRemaining } from './expiry.js';
@@ -92,6 +92,7 @@ function showApp() {
   $('#who').textContent = session.team_label;
   $('#admin-link').hidden = session.role !== 'admin';
   $('#farm-team-row').hidden = session.role !== 'admin';
+  $('#cloud-team-row').hidden = session.role !== 'admin';
   if (session.role === 'admin') loadTeamsList();
   initMap();
   applyAdminSettings().then(() => session && load()).then(schedule);
@@ -107,13 +108,15 @@ async function loadTeamsList() {
   } catch {
     teamsList = [];
   }
-  const sel = $('#farm-team');
-  const keep = sel.value;
-  sel.innerHTML =
-    `<option value="">${escapeHtml(t('farm.pickTeam'))}</option><option value="*">${escapeHtml(t('farm.allTeams'))}</option>` +
-    teamsList.map((tm) => `<option value="${escapeHtml(tm.id)}">${escapeHtml(tm.label)}</option>`).join('');
-  sel.value = keep;
+  for (const sel of [$('#farm-team'), $('#cloud-team')]) {
+    const keep = sel.value;
+    sel.innerHTML =
+      `<option value="">${escapeHtml(t('farm.pickTeam'))}</option><option value="*">${escapeHtml(t('farm.allTeams'))}</option>` +
+      teamsList.map((tm) => `<option value="${escapeHtml(tm.id)}">${escapeHtml(tm.label)}</option>`).join('');
+    sel.value = keep;
+  }
   renderFarms();
+  renderCloud();
 }
 
 const teamName = (id) => (id == null ? t('farm.allTeams') : teamsList.find((tm) => tm.id === id)?.label || id);
@@ -341,7 +344,19 @@ const cloudShown = new Set(); // já animados: não animam de novo ao redesenhar
 function renderCloud() {
   $('#cloud-count').textContent = cloudFiles.length;
   $('#cloud-list').innerHTML = cloudFiles.length
-    ? cloudFiles.map((m, i) => fileItemHtml(m, { isNew: cloudNew.has(m.id), i, still: cloudShown.has(m.id) })).join('')
+    ? cloudFiles
+        .map((m, i) =>
+          fileItemHtml(m, {
+            isNew: cloudNew.has(m.id),
+            i,
+            still: cloudShown.has(m.id),
+            teamHtml:
+              session?.role === 'admin'
+                ? `<label class="farm-owner file-owner"><span>${escapeHtml(t('farm.team'))}</span><select data-act="team">${farmTeamOptions(m)}</select></label>`
+                : '',
+          }),
+        )
+        .join('')
     : `<li class="file-empty">${escapeHtml(t('cloud.empty'))}</li>`;
   if ($('#cloud-dialog').open) cloudFiles.forEach((m) => cloudShown.add(m.id));
 }
@@ -350,7 +365,7 @@ async function refreshCloud(announceNew) {
   if (!gh || cloudLoading) return;
   cloudLoading = true;
   try {
-    const { files } = await listFiles(gh);
+    const { files } = await listFiles(gh, session); // cada equipe só a sua nuvem
     if (cloudKnown && announceNew) {
       const arrived = files.filter((f) => !cloudKnown.has(f.id) && !myUploads.has(f.id));
       for (const f of arrived) cloudNew.add(f.id);
@@ -418,6 +433,17 @@ $('#cloud-file').addEventListener('change', async (e) => {
   const err = $('#cloud-err');
   const btn = $('#cloud-upload');
   err.textContent = '';
+  // Equipe que vê o arquivo: a da sessão; o admin escolhe (ou todas).
+  let owner = { team_id: session.team_id, team_label: session.team_label };
+  if (session.role === 'admin') {
+    const v = $('#cloud-team').value;
+    if (!v) {
+      err.textContent = t('cloud.pickTeamErr');
+      $('#cloud-team').focus();
+      return;
+    }
+    owner = v === '*' ? { team_id: null, team_label: '' } : { team_id: v, team_label: teamName(v) };
+  }
   busy++;
   btn.disabled = true;
   btn.lastElementChild.textContent = t('cloud.uploading');
@@ -432,7 +458,7 @@ $('#cloud-file').addEventListener('change', async (e) => {
       }
       const id = newCloudId();
       myUploads.add(id);
-      const meta = await uploadFile(gh, { id, file, who: whoOf(session), from: 'painel' });
+      const meta = await uploadFile(gh, { id, file, who: { operator: '', team_label: session.team_label }, from: 'painel', owner });
       cloudFiles = [meta, ...cloudFiles];
       cloudKnown?.add(meta.id);
       renderCloud();
@@ -952,6 +978,25 @@ $('#farm-file').addEventListener('change', async (e) => {
   } finally {
     btn.disabled = false;
     btn.lastElementChild.textContent = t('farm.import');
+  }
+});
+
+// Admin troca a equipe que vê o arquivo da nuvem.
+$('#cloud-list').addEventListener('change', async (e) => {
+  const sel = e.target.closest('select[data-act=team]');
+  if (!sel || sel.value === '?') return;
+  const meta = cloudFiles.find((f) => f.id === sel.closest('li').dataset.id);
+  if (!meta) return;
+  const owner = sel.value === '*' ? { team_id: null, team_label: '' } : { team_id: sel.value, team_label: teamName(sel.value) };
+  sel.disabled = true;
+  try {
+    const updated = await setFileTeam(gh, meta, owner, teamName(owner.team_id), whoOf(session));
+    cloudFiles = cloudFiles.map((f) => (f.id === meta.id ? updated : f));
+    toast(t('cloud.teamSaved', { team: teamName(owner.team_id) }));
+  } catch (e2) {
+    handleError(e2);
+  } finally {
+    renderCloud();
   }
 });
 

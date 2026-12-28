@@ -10,6 +10,11 @@ const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 
 export const CHANGELOG = [
   {
+    v: 'v25',
+    pt: ['A nuvem de arquivos agora é só da sua equipe: outras equipes não veem os arquivos que vocês enviam.'],
+    en: ["The file cloud is now your team's only: other teams don't see the files you upload."],
+  },
+  {
     v: 'v24',
     pt: ['Para reler as novidades, toque em "Novidades" no rodapé do app.'],
     en: ['To read the release notes again, tap "What\'s new" at the bottom of the app.'],

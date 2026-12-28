@@ -6,6 +6,7 @@
 import { blobToB64, utf8ToB64 } from './github.js';
 import { readFarmFile } from './kml.js';
 import { msg } from './activity.js';
+import { visibleTo } from './farms.js';
 
 const whoStr = (who) => (typeof who === 'string' ? who : [who?.operator, who?.team_label].filter(Boolean).join(' · '));
 
@@ -62,7 +63,11 @@ export function newCloudId() {
 }
 
 /** Envia o arquivo e os dados. Retorna os dados gravados. */
-export async function uploadFile(gh, { id, file, who, from }) {
+/**
+ * Envia o arquivo e os dados. owner = { team_id, team_label }: a equipe que
+ * vê o arquivo (team_id null = todas as equipes). who = quem enviou.
+ */
+export async function uploadFile(gh, { id, file, who, from, owner }) {
   const ext = extOf(file.name) || 'bin';
   const path = `files/${id}.${ext}`;
   await gh.upsert(path, await blobToB64(file), msg('file_blob', file.name, whoStr(who), id));
@@ -75,8 +80,10 @@ export async function uploadFile(gh, { id, file, who, from }) {
     size: file.size,
     uploaded_at: new Date().toISOString(),
     from,
-    team_label: who.team_label || '',
-    operator: who.operator || '',
+    team_id: owner?.team_id ?? null,
+    team_label: owner?.team_label || '',
+    operator: (typeof who === 'object' && who?.operator) || '',
+    uploaded_by: whoStr(who),
   };
   await gh.upsert(`files/${id}.json`, utf8ToB64(JSON.stringify(meta, null, 2) + '\n'), msg('file_add', file.name, whoStr(who), id));
   return meta;
@@ -85,7 +92,8 @@ export async function uploadFile(gh, { id, file, who, from }) {
 const metaCache = new Map(); // sha -> meta
 
 /** Lista os arquivos da nuvem, mais novos primeiro. */
-export async function listFiles(gh) {
+/** Arquivos da nuvem que a sessão pode ver (cada equipe só os seus e os de todas). */
+export async function listFiles(gh, session = null) {
   const entries = (await gh.listDir('files')).filter((e) => e.type === 'file' && e.name.endsWith('.json'));
   const metas = [];
   for (const e of entries) {
@@ -100,7 +108,7 @@ export async function listFiles(gh) {
       }
       metaCache.set(e.sha, meta);
     }
-    metas.push(meta);
+    if (visibleTo(meta, session)) metas.push(meta);
   }
   return { files: metas.sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at)) };
 }
@@ -122,6 +130,18 @@ export function cleanName(input, ext) {
 }
 
 /** Renomeia (só o nome mostrado e usado no download; o arquivo não muda). */
+/** Admin troca a equipe que vê o arquivo. */
+export async function setFileTeam(gh, meta, owner, ownerName, who) {
+  const path = `files/${meta.id}.json`;
+  const cur = await gh.getJSON(path);
+  if (!cur) throw Object.assign(new Error('Not Found'), { status: 404 });
+  const updated = { ...cur.data, team_id: owner.team_id, team_label: owner.team_label };
+  const sha = await gh.putJSON(path, updated, msg('file_team', `${cur.data.name} → ${ownerName}`, whoStr(who), meta.id), cur.sha);
+  const out = { ...updated, _sha: sha };
+  metaCache.set(sha, out);
+  return out;
+}
+
 export async function renameFile(gh, meta, newName, who) {
   const path = `files/${meta.id}.json`;
   const cur = await gh.getJSON(path);

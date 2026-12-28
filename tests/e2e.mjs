@@ -896,20 +896,65 @@ try {
   await panel2.click('#farm-close');
   log('fazenda por equipe: admin escolhe a equipe; cada equipe vê só as suas (e as de todas)', codeNorte);
 
+  // ---------- Nuvem por equipe ----------
+  const fileMetas = () => [...repos['arcsxd/pivot-scout-data'].files.keys()].filter((k) => k.startsWith('files/') && k.endsWith('.json')).map((k) => JSON.parse(textOf('arcsxd/pivot-scout-data', k)));
+  assert.ok(fileMetas().every((m) => m.team_id === JSON.parse(textOf('arcsxd/pivot-scout', 'teams.json')).teams.find((tm) => tm.label === 'Equipe Pelican').id), 'envios da Pelican gravam a equipe');
+  await panel2.click('#cloud-btn');
+  await panel2.waitForFunction(() => [...document.querySelectorAll('#cloud-team option')].some((o) => o.textContent === 'Equipe Norte'));
+  const pngN = await readFile(join(ROOT, 'icons/icon-192.png'));
+  await panel2.setInputFiles('#cloud-file', { name: 'mapa-norte.png', mimeType: 'image/png', buffer: pngN });
+  await panel2.waitForFunction(() => document.querySelector('#cloud-err').textContent.includes('Escolha a equipe'));
+  await panel2.selectOption('#cloud-team', norteId);
+  await panel2.setInputFiles('#cloud-file', { name: 'mapa-norte.png', mimeType: 'image/png', buffer: pngN });
+  await panel2.waitForFunction(() => document.querySelector('#cloud-list').textContent.includes('mapa-norte.png'), null, { timeout: 20000 });
+  const norteFile = fileMetas().find((m) => m.name === 'mapa-norte.png');
+  assert.equal(norteFile.team_id, norteId);
+  assert.ok(await panel2.locator('#cloud-list .file-item').count() >= 2, 'admin vê a nuvem de todas as equipes');
+  await panel2.screenshot({ path: join(SHOTS, '24b-painel-nuvem-equipe.png') });
+  // Painel e celular da Pelican não veem o arquivo da Norte
+  await panel.click('#cloud-btn');
+  await panel.waitForTimeout(1500);
+  assert.equal(await panel.locator('#cloud-list .file-item', { hasText: 'mapa-norte.png' }).count(), 0, 'painel da Pelican não vê arquivo da Norte');
+  assert.ok(await panel.locator('#cloud-list .file-item').count() >= 1);
+  await panel.click('#cloud-x');
+  await cap.click('#cloud-refresh');
+  await cap.waitForTimeout(1500);
+  assert.equal(await cap.locator('#cloud-list .file-item', { hasText: 'mapa-norte.png' }).count(), 0, 'celular da Pelican não vê arquivo da Norte');
+  // Admin marca para todas as equipes: a Pelican passa a ver
+  await panel2.locator('#cloud-list .file-item', { hasText: 'mapa-norte.png' }).locator('select[data-act=team]').selectOption('*');
+  await panel2.waitForFunction(() => document.querySelector('#toast').textContent.includes('Todas as equipes'), null, { timeout: 15000 });
+  assert.equal(fileMetas().find((m) => m.name === 'mapa-norte.png').team_id, null);
+  await cap.click('#cloud-refresh');
+  await cap.waitForFunction(() => document.querySelector('#cloud-list').textContent.includes('mapa-norte.png'), null, { timeout: 15000 });
+  await panel2.locator('#cloud-list .file-item', { hasText: 'mapa-norte.png' }).locator('select[data-act=team]').selectOption(norteId);
+  await panel2.waitForFunction(() => document.querySelector('#toast').textContent.includes('Equipe Norte'), null, { timeout: 15000 });
+  await panel2.click('#cloud-x');
+  log('nuvem por equipe: admin escolhe a equipe do arquivo; cada equipe só vê a sua nuvem');
+
   // ---------- Novidades da versão (uma vez por atualização) ----------
   const wnCtx = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block', permissions: ['geolocation'], geolocation: { latitude: -15.78, longitude: -47.93, accuracy: 5 } });
   await wire(wnCtx, { whatsNew: true });
   const wn = await wnCtx.newPage();
   await wn.goto(BASE + 'index.html');
-  await wn.evaluate(() => localStorage.setItem('ps-seen-version', 'v21')); // estava na v21
+  const { CHANGELOG } = await import('../js/changelog.js');
+  const vnum = (v) => Number(v.slice(1));
+  const seenV = `v${vnum(APP_VERSION) - 3}`; // estava 3 versões atrás
+  const expected = CHANGELOG.filter((e) => e.pt.length && vnum(e.v) > vnum(seenV)).slice(0, 3);
+  await wn.evaluate((v) => localStorage.setItem('ps-seen-version', v), seenV);
   await wn.reload();
   await wn.fill('#code', codeNorte);
   await wn.fill('#operator', 'Ana');
   await wn.click('#login-form button');
   await wn.waitForSelector('#whats-new[open]');
-  assert.match(await wn.textContent('#whats-new'), new RegExp(`${APP_VERSION}[\\s\\S]*Novidades[\\s\\S]*v23[\\s\\S]*zoom na miniatura[\\s\\S]*v22[\\s\\S]*fazendas da sua equipe`));
+  const wnText = await wn.textContent('#whats-new');
+  let pos = 0;
+  for (const e of expected) {
+    const at = wnText.indexOf(e.pt[0], pos);
+    assert.ok(at >= pos, `novidade da ${e.v} na ordem`);
+    pos = at;
+  }
   assert.doesNotMatch(await wn.textContent('#whats-new'), /admin|painel/i, 'só o que é do operador');
-  assert.doesNotMatch(await wn.textContent('#whats-new'), /v21/, 'não repete o que já viu');
+  assert.ok(!wnText.includes(CHANGELOG.find((e) => e.v === seenV).pt[0]), 'não repete o que já viu');
   await wn.screenshot({ path: join(SHOTS, '22-celular-novidades.png') });
   await wn.click('#wn-ok');
   assert.equal(await wn.evaluate(() => localStorage.getItem('ps-seen-version')), APP_VERSION);
@@ -933,6 +978,9 @@ try {
   await wn.waitForSelector('#op-map[open]');
   await wn.waitForFunction(() => document.querySelectorAll('#op-map .farm-label').length > 0, null, { timeout: 15000 });
   assert.equal(await wn.locator('#op-map .farm-label', { hasText: 'Talhão 1' }).count(), 1, 'Norte não vê a fazenda da Pelican');
+  // Celular da Norte: vê o arquivo da Norte e não os da Pelican
+  await wn.waitForFunction(() => document.querySelector('#cloud-list').textContent.includes('mapa-norte.png'), null, { timeout: 15000 });
+  assert.equal(await wn.locator('#cloud-list .file-item').count(), 1, 'nuvem da Norte só com o arquivo dela');
   // Painel do PC não mostra as novidades (são só do app do celular)
   const wnPanel = await wnCtx.newPage();
   await wnPanel.goto(BASE + 'painel.html');

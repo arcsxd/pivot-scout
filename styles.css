@@ -1579,3 +1579,4 @@ html.no-page-zoom, html.no-page-zoom body { touch-action: pan-x pan-y; }
 
 .foot .foot-news { color: var(--muted); text-decoration-color: color-mix(in srgb, var(--muted) 45%, transparent); font-size: 0.85rem; font-weight: 500; }
 .whats-new .wn-body { max-height: min(60dvh, 520px); overflow-y: auto; overscroll-behavior: contain; margin-right: -6px; padding-right: 6px; }
+.file-owner { margin: 6px 0 0; max-width: 260px; }

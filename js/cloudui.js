@@ -7,7 +7,7 @@ const KIND = { kml: 'map', kmz: 'map', jpg: 'img', jpeg: 'img', png: 'img', heic
 
 const icon = (name) => `<svg class="i" aria-hidden="true"><use href="icons/sprite.svg#${name}"/></svg>`;
 
-export function fileItemHtml(m, { queued = false, canShare = false, isNew = false, i = 0, still = false } = {}) {
+export function fileItemHtml(m, { queued = false, canShare = false, isNew = false, i = 0, still = false, teamHtml = '' } = {}) {
   const who = [m.operator, m.team_label].filter(Boolean).join(' · ');
   const from = m.from === 'painel' ? t('cloud.fromPanel') : t('cloud.fromPhone');
   return `<li class="file-item ${isNew ? 'fresh' : ''} ${still ? 'still' : ''}" style="--i:${Math.min(i, 8)}" data-id="${escapeHtml(m.id)}">
@@ -20,6 +20,7 @@ export function fileItemHtml(m, { queued = false, canShare = false, isNew = fals
           ? `<span class="state waiting">${icon('clock')}${escapeHtml(t('cloud.queuedTag'))}</span>`
           : escapeHtml(formatDate(m.uploaded_at))
       }</div>
+      ${teamHtml}
     </div>
     ${
       queued

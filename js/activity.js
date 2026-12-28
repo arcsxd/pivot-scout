@@ -20,6 +20,7 @@ export const LABELS = {
   file_add: 'Nuvem envia',
   file_rename: 'Nuvem renomeia',
   file_del: 'Nuvem apaga',
+  file_team: 'Nuvem equipe',
   settings: 'Configuração',
   kick: 'Desconecta aparelho',
 };

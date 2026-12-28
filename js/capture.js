@@ -458,7 +458,7 @@ async function refreshCloud({ announce = true } = {}) {
   }
   $('#cloud-err').textContent = '';
   try {
-    const { files } = await listFiles(dataRepo(session.data_token));
+    const { files } = await listFiles(dataRepo(session.data_token), session); // só a nuvem da equipe
     const ids = new Set(files.map((f) => f.id));
     if (cloudKnown && announce) {
       const arrived = files.filter((f) => !cloudKnown.has(f.id) && f.device !== deviceIdSafe());
@@ -489,7 +489,7 @@ async function sendCloudOutbox() {
     const gh = dataRepo(session.data_token);
     for (const q of [...queued]) {
       const file = new File([q.blob], q.name);
-      const meta = await uploadFile(gh, { id: q.id, file, who: session, from: 'celular' });
+      const meta = await uploadFile(gh, { id: q.id, file, who: session, from: 'celular', owner: { team_id: session.team_id, team_label: session.team_label } });
       cloudFiles = [{ ...meta, device: deviceIdSafe() }, ...cloudFiles.filter((f) => f.id !== meta.id)];
       cloudKnown?.add(meta.id);
       const rest = ((await kvGet(CLOUD_OUTBOX)) || []).filter((x) => x.id !== q.id);
