@@ -498,7 +498,14 @@ try {
   await panel.setInputFiles('#farm-file', join(ROOT, 'tests/fixtures/fazenda.kml'));
   await panel.waitForFunction(() => document.querySelector('#farms-count').textContent === '1', null, { timeout: 20000 });
   await panel.click('#farm-close');
-  await cap.click('#map-btn');
+  // Miniatura na tela principal: mostra o talhão e abre o mapa grande com um toque
+  await cap.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // volta ao app: busca as fazendas
+  await cap.waitForFunction(() => window.__pivotMiniMap && document.querySelector('#mini-where').textContent === 'Talhão 1', null, { timeout: 15000 });
+  assert.equal(await cap.textContent('#mini-sub'), 'Fazenda Santa Rita');
+  assert.equal(await cap.locator('#map-btn').count(), 0, 'sem o botão antigo na barra');
+  await cap.locator('#mini-open').scrollIntoViewIfNeeded();
+  await cap.screenshot({ path: join(SHOTS, '09b-celular-miniatura.png') });
+  await cap.click('#mini-open');
   await cap.waitForSelector('#op-map[open]');
   await cap.waitForFunction(() => window.__pivotOpMap);
   // GPS em -15.7790, -47.9300: dentro do Talhão 1 (KML importado no painel)
@@ -525,6 +532,30 @@ try {
   await phone.setGeolocation({ latitude: -15.7790, longitude: -47.9300, accuracy: 3 });
   await cap.waitForFunction(() => document.querySelector('#op-where').textContent === 'Talhão 1');
   log('mapa do operador: posição ao vivo, talhão atual, distância até a área e ponto mais próximo');
+
+  // Longe da fazenda (~200 km): o mapa abre mostrando a fazenda, não a posição
+  await cap.click('#op-close');
+  await phone.setGeolocation({ latitude: -17.5, longitude: -48.5, accuracy: 5 });
+  await cap.waitForTimeout(800);
+  await cap.click('#mini-open');
+  await cap.waitForSelector('#op-map[open]');
+  await cap.waitForFunction(() => document.querySelector('#op-where').textContent === 'Fora das áreas da fazenda');
+  const farmInView = () => cap.evaluate(() => window.__pivotOpMap.getBounds().contains([-15.78, -47.93]));
+  assert.ok(await farmInView(), 'fazenda na tela');
+  assert.equal(await cap.isVisible('#op-farms'), true);
+  assert.equal(await cap.evaluate(() => document.querySelector('#op-follow').classList.contains('active')), false, 'não segue a posição');
+  // Ir até a posição e voltar para a fazenda pelo botão
+  await cap.click('#op-follow');
+  await cap.waitForFunction(() => !window.__pivotOpMap.getBounds().contains([-15.78, -47.93]), null, { timeout: 5000 });
+  await cap.click('#op-farms');
+  assert.ok(await farmInView(), 'botão Ver fazendas enquadra a fazenda');
+  await cap.click('#op-close');
+  await phone.setGeolocation({ latitude: -15.7790, longitude: -47.9300, accuracy: 3 });
+  await cap.waitForTimeout(800);
+  await cap.click('#mini-open');
+  await cap.waitForFunction(() => document.querySelector('#op-where').textContent === 'Talhão 1');
+  assert.equal(await cap.evaluate(() => document.querySelector('#op-follow').classList.contains('active')), true, 'perto da fazenda segue a posição');
+  log('mapa do operador longe da fazenda abre mostrando a fazenda; botão Ver fazendas');
 
   // Baixar mapa offline da fazenda e abrir sem internet
   tileMode = 'png';

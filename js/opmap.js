@@ -96,18 +96,28 @@ function highlight(feature) {
 }
 
 /** Em qual fazenda/talhão a posição está (ou a área mais próxima). */
-function whereText(gps) {
-  if (!opts.farms?.length) return { main: t('op.noFarms'), sub: '' };
-  for (const { farm, feature } of featureLayers) {
-    if (featureContaining(gps.lng, gps.lat, { features: [feature] })) {
-      highlight(feature);
-      const part = feature.properties?.name;
-      return { main: part && part !== farm.name ? part : farm.name, sub: part && part !== farm.name ? farm.name : '' };
+function computeWhere(gps) {
+  if (!opts.farms?.length) return { main: t('op.noFarms'), sub: '', feature: null };
+  if (!gps) return { main: t('gps.waiting'), sub: '', feature: null };
+  for (const farm of opts.farms) {
+    for (const feature of farm.geojson?.features || []) {
+      if (!/Polygon/.test(feature.geometry?.type || '')) continue;
+      if (featureContaining(gps.lng, gps.lat, { features: [feature] })) {
+        const part = feature.properties?.name;
+        const named = part && part !== farm.name;
+        return { main: named ? part : farm.name, sub: named ? farm.name : '', feature };
+      }
     }
   }
-  highlight(null);
   const near = nearestFarmArea(gps.lat, gps.lng, opts.farms);
-  return { main: t('op.outside'), sub: near ? t('op.nearArea', { d: formatDistance(near.m), name: near.label }) : '' };
+  return { main: t('op.outside'), sub: near ? t('op.nearArea', { d: formatDistance(near.m), name: near.label }) : '', feature: null, near };
+}
+
+function whereText(gps) {
+  const w = computeWhere(gps);
+  // As features do mapa grande são outros objetos: acha pelo mesmo conteúdo.
+  highlight(w.feature ? featureLayers.find((x) => x.feature === w.feature || JSON.stringify(x.feature.geometry) === JSON.stringify(w.feature.geometry))?.feature : null);
+  return w;
 }
 
 function renderHeading() {
@@ -120,6 +130,7 @@ function renderHeading() {
 
 /** Atualiza tudo com a última leitura do GPS. Chamado a cada leitura. */
 export function updateOpMap() {
+  refreshMini();
   if (!map || !isOpen()) return;
   const gps = opts.gps();
   const acc = $('#op-acc');
@@ -212,6 +223,34 @@ $('#op-compass').addEventListener('click', async () => {
   }
 });
 
+// ---------- Enquadrar ----------
+const FAR_M = 3000; // mais longe que isso da fazenda: abre mostrando a fazenda
+
+function fitFarms() {
+  if (!farmLayer?.getLayers().length) return false;
+  map.fitBounds(L.featureGroup(farmLayer.getLayers()).getBounds().pad(0.1), { animate: false, maxZoom: 17 });
+  return true;
+}
+
+/** Longe de todas as fazendas (fora delas e a mais de FAR_M da borda). */
+function farFromFarms(gps) {
+  if (!gps || !opts.farms?.length) return false;
+  const w = computeWhere(gps);
+  if (w.feature) return false;
+  return !w.near || w.near.m > FAR_M;
+}
+
+/** Posição inicial: perto da fazenda segue o GPS; longe, mostra a fazenda. */
+function initialView() {
+  const gps = opts.gps();
+  if (gps && !farFromFarms(gps)) {
+    setFollow(true);
+    map.setView([gps.lat, gps.lng], 16, { animate: false });
+  } else if (fitFarms()) setFollow(false);
+  else if (gps) map.setView([gps.lat, gps.lng], 16, { animate: false });
+  $('#op-farms').hidden = !opts.farms?.length;
+}
+
 // ---------- Abrir / fechar ----------
 /**
  * opts: { gps: () => posição|null, farms: [{name, geojson}], points: [{lat,lng,name}],
@@ -235,19 +274,23 @@ export async function openOpMap(o) {
   map.invalidateSize();
   drawFarms();
   setupCompass();
-  setFollow(true);
-  const gps = opts.gps();
-  if (gps) map.setView([gps.lat, gps.lng], 16, { animate: false });
-  else if (farmLayer.getLayers().length) map.fitBounds(L.featureGroup(farmLayer.getLayers()).getBounds().pad(0.1), { animate: false });
+  initialView();
   $('#op-map').classList.toggle('show-labels', map.getZoom() >= 14);
   updateOpMap();
 }
 
 /** Troca as fazendas (quando chegam do repositório depois de abrir). */
 export function setOpFarms(farms) {
+  const hadFarms = opts.farms?.length > 0;
   opts.farms = farms;
+  if (mini) {
+    drawMiniFarms();
+    refreshMini(true);
+  }
   if (map && isOpen()) {
     drawFarms();
+    if (!hadFarms) initialView(); // chegaram as primeiras: enquadra de novo
+    $('#op-farms').hidden = !farms.length;
     updateOpMap();
   }
 }
@@ -259,11 +302,93 @@ $('#op-follow').addEventListener('click', () => {
   if (gps && map) map.flyTo([gps.lat, gps.lng], Math.max(map.getZoom(), 16), { duration: 0.6 });
   else toast(t('gps.waiting'));
 });
+$('#op-farms').addEventListener('click', () => {
+  setFollow(false);
+  if (!fitFarms()) toast(t('op.noFarms'));
+});
 $('#op-mark').addEventListener('click', () => {
   const c = map?.getCenter();
   $('#op-map').close();
   opts.onMark(c ? { lat: c.lat, lng: c.lng, zoom: map.getZoom() } : null);
 });
+
+// ---------- Miniatura na tela principal ----------
+// Mapa pequeno, sempre aberto, abaixo do cartão do GPS. Um toque abre o mapa grande.
+let mini;
+let miniFarmLayer;
+let miniYou;
+let miniAcc;
+let miniCenter = null; // última posição usada para centralizar
+
+/** Liga a miniatura. o: { gps, farms, points } */
+export async function startMiniMap(o) {
+  opts = { ...opts, ...o };
+  try {
+    L = await loadLeaflet();
+  } catch {
+    return;
+  }
+  if (!mini) {
+    mini = L.map('mini-map', {
+      zoomControl: false,
+      attributionControl: false,
+      dragging: false,
+      touchZoom: false,
+      scrollWheelZoom: false,
+      doubleClickZoom: false,
+      boxZoom: false,
+      keyboard: false,
+      zoomSnap: 0.5,
+    }).setView([-15.8, -47.9], 4);
+    L.tileLayer(TILE_URL, { maxZoom: 20, maxNativeZoom: 19 }).addTo(mini);
+    miniFarmLayer = L.layerGroup().addTo(mini);
+    miniAcc = L.circle([0, 0], { radius: 0, color: '#3b82f6', weight: 1, fillColor: '#3b82f6', fillOpacity: 0.16, interactive: false });
+    miniYou = L.circleMarker([0, 0], { radius: 6, color: '#fff', weight: 2.5, fillColor: '#3b82f6', fillOpacity: 1, interactive: false });
+    window.__pivotMiniMap = mini; // usado pelos testes automáticos
+    // O cartão só tem tamanho depois que a tela aparece.
+    new ResizeObserver(() => mini.invalidateSize()).observe($('#mini-map'));
+  }
+  drawMiniFarms();
+  refreshMini(true);
+}
+
+function drawMiniFarms() {
+  miniFarmLayer.clearLayers();
+  for (const farm of opts.farms || []) {
+    L.geoJSON(farm.geojson, {
+      style: { color: GOLD, weight: 2, fillColor: GOLD, fillOpacity: 0.12 },
+      pointToLayer: (_, ll) => L.circleMarker(ll, { radius: 3, color: GOLD, weight: 2 }),
+      interactive: false,
+    }).addTo(miniFarmLayer);
+  }
+}
+
+function refreshMini(reframe = false) {
+  if (!mini) return;
+  const gps = opts.gps();
+  const w = computeWhere(gps);
+  $('#mini-where').textContent = w.main;
+  $('#mini-sub').textContent = w.sub;
+  if (gps) {
+    miniYou.setLatLng([gps.lat, gps.lng]);
+    miniAcc.setLatLng([gps.lat, gps.lng]).setRadius(gps.accuracy || 0);
+    if (!mini.hasLayer(miniYou)) {
+      miniAcc.addTo(mini);
+      miniYou.addTo(mini);
+    }
+  }
+  // Perto da fazenda: segue a posição. Longe ou sem GPS: mostra as fazendas.
+  if (gps && !farFromFarms(gps)) {
+    if (reframe || !miniCenter || distanceM(miniCenter, gps) > 25) {
+      mini.setView([gps.lat, gps.lng], 15, { animate: false });
+      miniCenter = { lat: gps.lat, lng: gps.lng };
+    }
+  } else if (reframe || miniCenter) {
+    miniCenter = null;
+    if (miniFarmLayer.getLayers().length) mini.fitBounds(L.featureGroup(miniFarmLayer.getLayers()).getBounds().pad(0.1), { animate: false, maxZoom: 16 });
+    else if (gps) mini.setView([gps.lat, gps.lng], 15, { animate: false });
+  }
+}
 
 // ---------- Mapa offline ----------
 let abort = null;

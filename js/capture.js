@@ -3,7 +3,7 @@ import { applyI18n, bindLangToggle, t } from './i18n.js';
 import { $, bindThemeToggle, compressImage, copyText, escapeHtml, formatDate, registerSW, toast } from './ui.js';
 import { watchPosition, accuracyLevel, formatAccuracy, pointAccClass, pointAccText } from './geo.js';
 import { openPicker } from './mappick.js';
-import { openOpMap, updateOpMap, setOpFarms } from './opmap.js';
+import { openOpMap, updateOpMap, setOpFarms, startMiniMap } from './opmap.js';
 import { normalizeFile, validateFile, uploadFile, listFiles, fetchFile, deleteFile as deleteCloudFile, saveToDevice, newCloudId, cleanName, renameFile } from './cloud.js';
 import { fileItemHtml } from './cloudui.js';
 import { readFarmFile } from './kml.js';
@@ -141,6 +141,7 @@ async function syncSettings() {
   await fetchSettings(dataRepo(session.data_token));
   renderAnnouncement();
   await checkKicked();
+  refreshFarms(); // KML de fazenda novo no painel aparece na miniatura
 }
 
 function showApp() {
@@ -155,6 +156,7 @@ function showApp() {
   renderAnnouncement();
   renderCloud();
   sendCloudOutbox().then(() => refreshCloud({ announce: false }));
+  startMap();
 }
 
 // ---------- Presença (admin vê quem está online) ----------
@@ -334,12 +336,18 @@ async function loadFarms() {
     try {
       const gh = dataRepo(session.data_token);
       const entries = (await gh.listDir('farms')).filter((e) => e.type === 'file' && e.name.endsWith('.json'));
+      // Só baixa o que mudou (mesmo sha = mesmo arquivo); a lista usa ETag.
+      const bySha = new Map(farms.filter((f) => f.sha).map((f) => [f.sha, f]));
       const fresh = [];
       for (const e of entries) {
+        if (bySha.has(e.sha)) {
+          fresh.push(bySha.get(e.sha));
+          continue;
+        }
         const f = await gh.getFile(e.path);
         if (f) {
           const { name, geojson } = JSON.parse(f.text);
-          fresh.push({ name, geojson });
+          fresh.push({ name, geojson, sha: e.sha });
         }
       }
       farms = fresh;
@@ -354,21 +362,31 @@ async function livePoints() {
   return (await getPoints()).filter((p) => !isExpired(p)).map((p) => ({ lat: p.lat, lng: p.lng, name: p.name }));
 }
 
-// Botão "Mapa": abre o mapa do operador (posição ao vivo + KML da fazenda).
-$('#map-btn').addEventListener('click', async () => {
+// Miniatura do mapa na tela principal; um toque abre o mapa do operador.
+let shownFarms = [];
+async function refreshFarms() {
+  const farms = await loadFarms();
+  if (JSON.stringify(farms) !== JSON.stringify(shownFarms)) {
+    shownFarms = farms;
+    setOpFarms(farms);
+  }
+}
+
+async function startMap() {
+  shownFarms = (await kvGet('farms')) || [];
+  await startMiniMap({ gps: () => current, farms: shownFarms, points: await livePoints() });
+  refreshFarms();
+}
+
+$('#mini-open').addEventListener('click', async () => {
   vibrate(10);
-  const points = await livePoints();
-  const stored = (await kvGet('farms')) || [];
   openOpMap({
     gps: () => current,
-    farms: stored,
-    points,
+    farms: shownFarms,
+    points: await livePoints(),
     onMark: (center) => openMarkPicker(center),
   });
-  // Atualiza as fazendas do painel em segundo plano.
-  loadFarms().then((farms) => {
-    if (JSON.stringify(farms) !== JSON.stringify(stored)) setOpFarms(farms);
-  });
+  refreshFarms(); // fazendas novas do painel entram em segundo plano
 });
 
 async function openMarkPicker(center) {

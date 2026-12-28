@@ -104,7 +104,7 @@ export function registerSW() {
       .register(url, { updateViaCache: 'none' })
       .then((reg) => {
         document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible') reg.update().catch(() => {});
+          if (document.visibilityState === 'visible') reg?.update?.().catch(() => {});
         });
       })
       .catch(() => {});

@@ -88,6 +88,18 @@
         <div class="hero-info"><svg class="i"><use href="icons/sprite.svg#info"/></svg><p data-i18n="gps.hint"></p></div>
       </div>
 
+      <!-- Miniatura do mapa: sempre aberta; um toque abre o mapa do operador -->
+      <button id="mini-open" class="mini-card reveal" style="--i:1" type="button" data-i18n-title="op.title">
+        <div id="mini-map" aria-hidden="true"></div>
+        <span class="mini-shade" aria-hidden="true"></span>
+        <span class="mini-expand"><svg class="i"><use href="icons/sprite.svg#map"/></svg><span data-i18n="mini.open">Abrir mapa</span></span>
+        <span class="mini-info">
+          <span class="mini-eyebrow" data-i18n="op.here">Você está em</span>
+          <strong id="mini-where">—</strong>
+          <span id="mini-sub"></span>
+        </span>
+      </button>
+
       <div class="points-head reveal" style="--i:1">
         <h2 data-i18n="list.title">Meus pontos</h2>
         <span id="sync-msg" class="muted small-text"></span>
@@ -124,10 +136,6 @@
       <button id="sync-now" class="sync-chip" type="button" data-i18n-title="sync.now">
         <svg class="i"><use href="icons/sprite.svg#cloud-up"/></svg>
         <strong id="pending-count">0</strong>
-      </button>
-      <button id="map-btn" class="sync-chip map-chip" type="button" data-i18n-title="op.title">
-        <svg class="i"><use href="icons/sprite.svg#map"/></svg>
-        <span data-i18n="map.short">Mapa</span>
       </button>
       <button id="capture" class="capture-btn" type="button" disabled>
         <span class="burst" aria-hidden="true"></span>
@@ -201,6 +209,7 @@
     </div>
     <div class="op-side">
       <button id="op-follow" class="icon-btn active" type="button" data-i18n-title="op.follow"><svg class="i"><use href="icons/sprite.svg#locate"/></svg></button>
+      <button id="op-farms" class="icon-btn" type="button" hidden data-i18n-title="op.showFarms"><svg class="i"><use href="icons/sprite.svg#layers"/></svg></button>
       <button id="op-compass" class="icon-btn" type="button" hidden data-i18n-title="op.compass"><svg class="i"><use href="icons/sprite.svg#compass"/></svg></button>
       <button id="op-offline-btn" class="icon-btn" type="button" data-i18n-title="tiles.title"><svg class="i"><use href="icons/sprite.svg#download"/></svg></button>
     </div>
