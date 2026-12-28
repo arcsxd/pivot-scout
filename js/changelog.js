@@ -10,6 +10,11 @@ const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 
 export const CHANGELOG = [
   {
+    v: 'v26',
+    pt: ['Modo sol forte: toque no botão de tema (no topo) até aparecer o sol cheio. Fundo branco, letras pretas maiores e mais grossas, para ler no campo debaixo do sol.'],
+    en: ['Bright sun mode: tap the theme button (at the top) until the full sun shows. White background, larger and bolder black text, to read in the field under the sun.'],
+  },
+  {
     v: 'v25',
     pt: ['A nuvem de arquivos agora é só da sua equipe: outras equipes não veem os arquivos que vocês enviam.'],
     en: ["The file cloud is now your team's only: other teams don't see the files you upload."],
