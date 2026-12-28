@@ -134,3 +134,35 @@ export function farmLabel(lat, lng, farms) {
   }
   return '';
 }
+
+/** Distância (m) de um ponto até um segmento, em projeção plana local (bom para poucos km). */
+function segDistM(lat, lng, a, b) {
+  const kx = 111320 * Math.cos((lat * Math.PI) / 180);
+  const ky = 110540;
+  const ax = (a[0] - lng) * kx, ay = (a[1] - lat) * ky;
+  const bx = (b[0] - lng) * kx, by = (b[1] - lat) * ky;
+  const dx = bx - ax, dy = by - ay;
+  const len = dx * dx + dy * dy;
+  const t = len ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len)) : 0;
+  return Math.hypot(ax + t * dx, ay + t * dy);
+}
+
+/** Área de fazenda mais próxima de um ponto fora delas: { label, m } ou null. */
+export function nearestFarmArea(lat, lng, farms) {
+  let best = null;
+  const rings = (g) => (g?.type === 'Polygon' ? g.coordinates : g?.type === 'MultiPolygon' ? g.coordinates.flat() : []);
+  for (const farm of farms || []) {
+    for (const f of farm.geojson?.features || []) {
+      for (const ring of rings(f.geometry)) {
+        for (let i = 1; i < ring.length; i++) {
+          const m = segDistM(lat, lng, ring[i - 1], ring[i]);
+          if (!best || m < best.m) {
+            const part = f.properties?.name;
+            best = { m, label: part && part !== farm.name ? `${farm.name} · ${part}` : farm.name };
+          }
+        }
+      }
+    }
+  }
+  return best;
+}

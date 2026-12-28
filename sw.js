@@ -1,6 +1,7 @@
 // Service worker: deixa o app abrir sem internet.
 // Ao publicar mudanças, aumente VERSION para os celulares pegarem a versão nova.
-const VERSION = 'ps-v19'; // nunca reutilize um número já publicado
+const VERSION = 'ps-v20';
+const TILES = 'ps-tiles'; // mapa offline (js/tiles.js); fica entre versões // nunca reutilize um número já publicado
 const SHELL = [
   './',
   'index.html',
@@ -32,6 +33,8 @@ const SHELL = [
   'js/i18n.js',
   'js/kml.js',
   'js/mappick.js',
+  'js/opmap.js',
+  'js/tiles.js',
   'js/notify.js',
   'js/painel.js',
   'js/presence.js',
@@ -56,7 +59,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== TILES).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -65,6 +68,17 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // Satélite: usa o mapa offline baixado; o que não foi baixado vem da rede.
+  if (url.hostname === 'server.arcgisonline.com' && url.pathname.includes('/World_Imagery/MapServer/tile/')) {
+    e.respondWith(
+      caches
+        .open(TILES)
+        .then((c) => c.match(req.url))
+        .then((hit) => hit || fetch(req))
+        .catch(() => Response.error()),
+    );
+    return;
+  }
   // API do GitHub e mapas: sempre direto na rede.
   if (url.origin !== self.location.origin) return;
 

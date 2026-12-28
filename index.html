@@ -125,7 +125,7 @@
         <svg class="i"><use href="icons/sprite.svg#cloud-up"/></svg>
         <strong id="pending-count">0</strong>
       </button>
-      <button id="map-btn" class="sync-chip map-chip" type="button" data-i18n-title="map.open">
+      <button id="map-btn" class="sync-chip map-chip" type="button" data-i18n-title="op.title">
         <svg class="i"><use href="icons/sprite.svg#map"/></svg>
         <span data-i18n="map.short">Mapa</span>
       </button>
@@ -189,6 +189,58 @@
       <div id="pick-dist" class="muted small-text"></div>
       <p id="pick-offline" class="warn" hidden data-i18n="map.offline">Sem internet o mapa de satélite não carrega.</p>
       <button id="pick-use" class="btn-primary big" type="button"><svg class="i"><use href="icons/sprite.svg#check"/></svg><span data-i18n="map.use">Usar este ponto</span></button>
+    </div>
+  </dialog>
+
+  <!-- Mapa do operador: posição ao vivo + KML da fazenda -->
+  <dialog id="op-map" class="map-picker op-map" aria-label="Mapa">
+    <div id="op-canvas"></div>
+    <div class="pick-top">
+      <button id="op-close" class="icon-btn" type="button" data-i18n-title="op.close"><svg class="i"><use href="icons/sprite.svg#x"/></svg></button>
+      <span class="pick-hint" data-i18n="op.title">Mapa do operador</span>
+    </div>
+    <div class="op-side">
+      <button id="op-follow" class="icon-btn active" type="button" data-i18n-title="op.follow"><svg class="i"><use href="icons/sprite.svg#locate"/></svg></button>
+      <button id="op-compass" class="icon-btn" type="button" hidden data-i18n-title="op.compass"><svg class="i"><use href="icons/sprite.svg#compass"/></svg></button>
+      <button id="op-offline-btn" class="icon-btn" type="button" data-i18n-title="tiles.title"><svg class="i"><use href="icons/sprite.svg#download"/></svg></button>
+    </div>
+    <div class="pick-bottom op-bottom">
+      <div class="op-row">
+        <div class="op-where-wrap">
+          <div class="eyebrow" data-i18n="op.here">Você está em</div>
+          <div id="op-where" class="op-where">—</div>
+          <div id="op-where-sub" class="muted small-text"></div>
+        </div>
+        <span id="op-acc" class="badge">—</span>
+      </div>
+      <div id="op-near" class="op-near"></div>
+      <p id="op-offline" class="warn" hidden data-i18n="op.offline">Sem internet e sem mapa salvo: o satélite não carrega. O GPS e o KML da fazenda funcionam.</p>
+      <div class="op-foot">
+        <span id="op-tiles-status" class="muted small-text"></span>
+        <button id="op-mark" class="btn-ghost" type="button"><svg class="i"><use href="icons/sprite.svg#pin"/></svg><span data-i18n="map.open">Marcar ponto pelo mapa</span></button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Baixar mapa da fazenda para usar sem internet -->
+  <dialog id="tiles-dlg" class="sheet" aria-labelledby="tiles-title">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <div class="dialog-head">
+      <h2 id="tiles-title" class="with-icon"><svg class="i"><use href="icons/sprite.svg#download"/></svg><span data-i18n="tiles.title">Mapa offline</span></h2>
+      <button id="tiles-close" class="icon-btn" type="button" data-i18n-title="op.close"><svg class="i"><use href="icons/sprite.svg#x"/></svg></button>
+    </div>
+    <p class="muted" data-i18n="tiles.lead">Baixe a imagem de satélite da área das fazendas enquanto tem internet (de preferência no Wi-Fi). No campo, o mapa abre sem sinal.</p>
+    <p id="tiles-saved" class="small-text"></p>
+    <p id="tiles-info" class="small-text"></p>
+    <p id="tiles-need-net" class="warn" hidden data-i18n="tiles.needNet">Conecte-se à internet para baixar.</p>
+    <div id="tiles-progress-wrap" hidden>
+      <div class="progress"><span id="tiles-bar"></span></div>
+      <p id="tiles-progress" class="muted small-text"></p>
+    </div>
+    <div class="tiles-actions">
+      <button id="tiles-download" class="btn-primary big" type="button"><svg class="i"><use href="icons/sprite.svg#download"/></svg><span data-i18n="tiles.download">Baixar mapa da fazenda</span></button>
+      <button id="tiles-cancel" class="btn-ghost" type="button" hidden data-i18n="tiles.cancel">Parar</button>
+      <button id="tiles-clear" class="btn-ghost danger" type="button" hidden data-i18n="tiles.clear">Apagar mapa salvo</button>
     </div>
   </dialog>
 

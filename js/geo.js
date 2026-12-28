@@ -14,6 +14,8 @@ export function watchPosition(onPos, onErr) {
         lng: p.coords.longitude,
         accuracy: p.coords.accuracy,
         altitude: p.coords.altitude,
+        heading: Number.isFinite(p.coords.heading) ? p.coords.heading : null,
+        speed: Number.isFinite(p.coords.speed) ? p.coords.speed : null,
         timestamp: p.timestamp || Date.now(),
       }),
     onErr,

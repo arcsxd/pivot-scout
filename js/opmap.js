@@ -1,0 +1,341 @@
+// Mapa do operador (celular): satélite em tela cheia com a posição ao vivo
+// (bolinha, círculo de precisão e direção), os KML das fazendas importados
+// no painel, em qual talhão o operador está e a distância até o ponto mais
+// próximo já marcado. Pode baixar o mapa da fazenda para usar sem internet.
+import { t } from './i18n.js';
+import { $, toast, formatDate } from './ui.js';
+import { loadLeaflet } from './mappick.js';
+import { distanceM, formatDistance, formatAccuracy, accuracyLevel } from './geo.js';
+import { featureContaining, nearestFarmArea } from './kml.js';
+import { TILE_URL, planDownload, downloadTiles, clearTiles } from './tiles.js';
+import { kvGet, kvSet, kvDel } from './store.js';
+
+const GOLD = '#facc15';
+let L;
+let map;
+let tileLayer;
+let farmLayer;
+let nearLayer;
+let accCircle;
+let youMarker;
+let opts = { gps: () => null, farms: [], points: [], onMark: () => {} };
+let follow = true;
+let heading = null; // graus a partir do norte
+let compassHeading = null;
+let tilesMeta = null;
+let featureLayers = []; // [{ layer, farm, feature }]
+let currentFeature = null;
+
+const isOpen = () => $('#op-map').open;
+
+function makeTiles() {
+  if (tileLayer) map.removeLayer(tileLayer);
+  // Sem internet, amplia as imagens do maior zoom salvo em vez de mostrar cinza.
+  const native = !navigator.onLine && tilesMeta ? tilesMeta.maxZoom : 19;
+  tileLayer = L.tileLayer(TILE_URL, { maxZoom: 20, maxNativeZoom: native, attribution: 'Esri, Maxar' }).addTo(map);
+  tileLayer.bringToBack();
+}
+
+function initMap() {
+  map = L.map('op-canvas', { zoomControl: false, attributionControl: true }).setView([-15.8, -47.9], 4);
+  makeTiles();
+  L.control.zoom({ position: 'topright' }).addTo(map);
+  farmLayer = L.layerGroup().addTo(map);
+  nearLayer = L.layerGroup().addTo(map);
+  accCircle = L.circle([0, 0], { radius: 0, color: '#3b82f6', weight: 1, fillColor: '#3b82f6', fillOpacity: 0.14, interactive: false });
+  youMarker = L.marker([0, 0], {
+    interactive: false,
+    keyboard: false,
+    zIndexOffset: 1000,
+    icon: L.divIcon({ className: 'op-you', iconSize: [64, 64], html: '<div class="op-cone"></div><div class="op-dot"></div>' }),
+  });
+  // Arrastar o mapa para de seguir a posição; o botão volta a seguir.
+  map.on('dragstart', () => setFollow(false));
+  map.on('zoomend', () => $('#op-map').classList.toggle('show-labels', map.getZoom() >= 14));
+  window.addEventListener('online', onNet);
+  window.addEventListener('offline', onNet);
+  window.__pivotOpMap = map; // usado pelos testes automáticos
+}
+
+function onNet() {
+  if (!map) return;
+  makeTiles();
+  $('#op-offline').hidden = navigator.onLine || !!tilesMeta;
+}
+
+function setFollow(on) {
+  follow = on;
+  $('#op-follow').classList.toggle('active', on);
+}
+
+function drawFarms() {
+  farmLayer.clearLayers();
+  featureLayers = [];
+  currentFeature = null;
+  for (const farm of opts.farms || []) {
+    L.geoJSON(farm.geojson, {
+      style: { color: GOLD, weight: 2, fillColor: GOLD, fillOpacity: 0.06 },
+      pointToLayer: (_, ll) => L.circleMarker(ll, { radius: 5, color: '#fff', weight: 2, fillColor: GOLD, fillOpacity: 1 }),
+      interactive: false,
+      onEachFeature: (feature, layer) => {
+        const name = feature.properties?.name;
+        if (name) layer.bindTooltip(name, { permanent: true, direction: 'center', className: 'farm-label', interactive: false });
+        if (/Polygon/.test(feature.geometry?.type || '')) featureLayers.push({ layer, farm, feature });
+      },
+    }).addTo(farmLayer);
+  }
+}
+
+function highlight(feature) {
+  if (feature === currentFeature) return;
+  currentFeature = feature;
+  for (const { layer, feature: f } of featureLayers) {
+    const on = f === feature;
+    layer.setStyle({ weight: on ? 4 : 2, fillOpacity: on ? 0.2 : 0.06, color: on ? '#fde047' : GOLD });
+  }
+}
+
+/** Em qual fazenda/talhão a posição está (ou a área mais próxima). */
+function whereText(gps) {
+  if (!opts.farms?.length) return { main: t('op.noFarms'), sub: '' };
+  for (const { farm, feature } of featureLayers) {
+    if (featureContaining(gps.lng, gps.lat, { features: [feature] })) {
+      highlight(feature);
+      const part = feature.properties?.name;
+      return { main: part && part !== farm.name ? part : farm.name, sub: part && part !== farm.name ? farm.name : '' };
+    }
+  }
+  highlight(null);
+  const near = nearestFarmArea(gps.lat, gps.lng, opts.farms);
+  return { main: t('op.outside'), sub: near ? t('op.nearArea', { d: formatDistance(near.m), name: near.label }) : '' };
+}
+
+function renderHeading() {
+  const el = youMarker?.getElement();
+  if (!el) return;
+  const cone = el.querySelector('.op-cone');
+  cone.hidden = heading == null;
+  if (heading != null) cone.style.transform = `rotate(${heading}deg)`;
+}
+
+/** Atualiza tudo com a última leitura do GPS. Chamado a cada leitura. */
+export function updateOpMap() {
+  if (!map || !isOpen()) return;
+  const gps = opts.gps();
+  const acc = $('#op-acc');
+  if (!gps) {
+    acc.textContent = t('gps.waiting');
+    acc.className = 'badge';
+    $('#op-where').textContent = '—';
+    $('#op-where-sub').textContent = '';
+    $('#op-near').textContent = '';
+    return;
+  }
+  const ll = [gps.lat, gps.lng];
+  accCircle.setLatLng(ll).setRadius(gps.accuracy || 0);
+  youMarker.setLatLng(ll);
+  if (!map.hasLayer(youMarker)) {
+    accCircle.addTo(map);
+    youMarker.addTo(map);
+  }
+  // Direção: bússola do celular; andando, o rumo do GPS (mais confiável no carro).
+  heading = gps.speed > 1.5 && gps.heading != null ? gps.heading : compassHeading;
+  renderHeading();
+  acc.textContent = formatAccuracy(gps.accuracy);
+  acc.className = `badge ${accuracyLevel(gps.accuracy)}`;
+
+  const w = whereText(gps);
+  $('#op-where').textContent = w.main;
+  $('#op-where-sub').textContent = w.sub;
+
+  // Ponto mais próximo já marcado (linha tracejada até ele).
+  nearLayer.clearLayers();
+  let best = null;
+  for (const p of opts.points || []) {
+    const m = distanceM(gps, p);
+    if (!best || m < best.m) best = { p, m };
+  }
+  if (best) {
+    $('#op-near').textContent = t('op.nearest', { name: best.p.name, d: formatDistance(best.m) });
+    L.polyline([ll, [best.p.lat, best.p.lng]], { color: '#fff', weight: 2, dashArray: '4 6', opacity: 0.85, interactive: false }).addTo(nearLayer);
+    L.circleMarker([best.p.lat, best.p.lng], { radius: 6, color: '#fff', weight: 2, fillColor: '#f0a020', fillOpacity: 1, interactive: false })
+      .bindTooltip(best.p.name, { permanent: true, direction: 'top', offset: [0, -6], className: 'near-label' })
+      .addTo(nearLayer);
+  } else $('#op-near').textContent = '';
+
+  if (follow) map.panTo(ll, { animate: true, duration: 0.5 });
+}
+
+// ---------- Bússola ----------
+function onOrient(e) {
+  let h = null;
+  if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading; // iPhone
+  else if (e.absolute && typeof e.alpha === 'number') h = 360 - e.alpha; // Android
+  if (h == null) return;
+  const screenAngle = screen.orientation?.angle || 0;
+  compassHeading = (h + screenAngle + 360) % 360;
+  $('#op-compass').hidden = true; // a bússola já funciona
+  const gps = opts.gps();
+  if (!(gps?.speed > 1.5 && gps.heading != null)) {
+    heading = compassHeading;
+    renderHeading();
+  }
+}
+
+let orientOn = false;
+function listenOrientation() {
+  if (orientOn) return;
+  orientOn = true;
+  if ('ondeviceorientationabsolute' in window) window.addEventListener('deviceorientationabsolute', onOrient);
+  else window.addEventListener('deviceorientation', onOrient);
+}
+
+function setupCompass() {
+  const canAsk = typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
+  // Tenta ligar sozinha (Android). No iPhone só funciona depois de um toque no
+  // botão da bússola, que some quando chega a primeira leitura.
+  listenOrientation();
+  if (compassHeading == null) $('#op-compass').hidden = !canAsk;
+}
+
+$('#op-compass').addEventListener('click', async () => {
+  try {
+    if ((await DeviceOrientationEvent.requestPermission()) === 'granted') {
+      orientOn = false; // registra de novo depois da permissão
+      window.removeEventListener('deviceorientation', onOrient);
+      window.removeEventListener('deviceorientationabsolute', onOrient);
+      listenOrientation();
+      $('#op-compass').hidden = true;
+    } else toast(t('op.compassDenied'), 'error');
+  } catch {
+    toast(t('op.compassDenied'), 'error');
+  }
+});
+
+// ---------- Abrir / fechar ----------
+/**
+ * opts: { gps: () => posição|null, farms: [{name, geojson}], points: [{lat,lng,name}],
+ *         onMark(center) — abre o "marcar pelo mapa" no centro atual }
+ */
+export async function openOpMap(o) {
+  opts = { ...opts, ...o };
+  const dlg = $('#op-map');
+  dlg.showModal();
+  tilesMeta = (await kvGet('tiles_meta')) || null;
+  renderTilesStatus();
+  try {
+    L = await loadLeaflet();
+  } catch {
+    $('#op-offline').hidden = false;
+    return;
+  }
+  if (!map) initMap();
+  else makeTiles();
+  $('#op-offline').hidden = navigator.onLine || !!tilesMeta;
+  map.invalidateSize();
+  drawFarms();
+  setupCompass();
+  setFollow(true);
+  const gps = opts.gps();
+  if (gps) map.setView([gps.lat, gps.lng], 16, { animate: false });
+  else if (farmLayer.getLayers().length) map.fitBounds(L.featureGroup(farmLayer.getLayers()).getBounds().pad(0.1), { animate: false });
+  $('#op-map').classList.toggle('show-labels', map.getZoom() >= 14);
+  updateOpMap();
+}
+
+/** Troca as fazendas (quando chegam do repositório depois de abrir). */
+export function setOpFarms(farms) {
+  opts.farms = farms;
+  if (map && isOpen()) {
+    drawFarms();
+    updateOpMap();
+  }
+}
+
+$('#op-close').addEventListener('click', () => $('#op-map').close());
+$('#op-follow').addEventListener('click', () => {
+  setFollow(true);
+  const gps = opts.gps();
+  if (gps && map) map.flyTo([gps.lat, gps.lng], Math.max(map.getZoom(), 16), { duration: 0.6 });
+  else toast(t('gps.waiting'));
+});
+$('#op-mark').addEventListener('click', () => {
+  const c = map?.getCenter();
+  $('#op-map').close();
+  opts.onMark(c ? { lat: c.lat, lng: c.lng, zoom: map.getZoom() } : null);
+});
+
+// ---------- Mapa offline ----------
+let abort = null;
+
+function renderTilesStatus() {
+  $('#op-tiles-status').textContent = tilesMeta
+    ? t('tiles.saved', { date: formatDate(tilesMeta.saved_at), z: tilesMeta.maxZoom })
+    : t('tiles.none');
+  $('#op-offline-btn').classList.toggle('active', !!tilesMeta);
+}
+
+function renderTilesDialog() {
+  const plan = planDownload(opts.farms);
+  const busy = !!abort;
+  $('#tiles-info').textContent = !plan
+    ? t('tiles.noFarms')
+    : t('tiles.plan', { n: plan.count.toLocaleString('pt-BR'), mb: plan.mb, z: plan.maxZoom });
+  $('#tiles-saved').textContent = tilesMeta ? t('tiles.saved', { date: formatDate(tilesMeta.saved_at), z: tilesMeta.maxZoom }) : t('tiles.none');
+  $('#tiles-download').hidden = busy || !plan;
+  $('#tiles-download').disabled = !navigator.onLine;
+  $('#tiles-download').lastElementChild.textContent = tilesMeta ? t('tiles.update') : t('tiles.download');
+  $('#tiles-cancel').hidden = !busy;
+  $('#tiles-clear').hidden = busy || !tilesMeta;
+  $('#tiles-need-net').hidden = navigator.onLine || busy;
+  $('#tiles-progress-wrap').hidden = !busy;
+}
+
+$('#op-offline-btn').addEventListener('click', () => {
+  renderTilesDialog();
+  $('#tiles-dlg').showModal();
+});
+$('#tiles-close').addEventListener('click', () => $('#tiles-dlg').close());
+$('#tiles-cancel').addEventListener('click', () => abort?.abort());
+$('#tiles-clear').addEventListener('click', async () => {
+  if (!confirm(t('tiles.clearConfirm'))) return;
+  await clearTiles();
+  await kvDel('tiles_meta');
+  tilesMeta = null;
+  renderTilesStatus();
+  renderTilesDialog();
+  toast(t('tiles.cleared'));
+});
+$('#tiles-download').addEventListener('click', async () => {
+  const plan = planDownload(opts.farms);
+  if (!plan) return;
+  try {
+    const est = await navigator.storage?.estimate?.();
+    if (est && est.quota - est.usage < plan.mb * 1024 * 1024 * 1.2) {
+      toast(t('tiles.noSpace'), 'error');
+      return;
+    }
+  } catch { /* segue */ }
+  abort = new AbortController();
+  renderTilesDialog();
+  const bar = $('#tiles-bar');
+  const txt = $('#tiles-progress');
+  bar.style.width = '0%';
+  txt.textContent = '';
+  const res = await downloadTiles(plan, {
+    signal: abort.signal,
+    onProgress: (done, total, failed) => {
+      bar.style.width = `${Math.round((done / total) * 100)}%`;
+      txt.textContent = t('tiles.progress', { done: done.toLocaleString('pt-BR'), total: total.toLocaleString('pt-BR') }) + (failed ? ` · ${t('tiles.failed', { n: failed })}` : '');
+    },
+  });
+  abort = null;
+  if (!res.aborted && res.done - res.failed > 0) {
+    tilesMeta = { saved_at: new Date().toISOString(), maxZoom: plan.maxZoom, minZoom: plan.minZoom, count: res.done - res.failed, bounds: plan.bounds };
+    await kvSet('tiles_meta', tilesMeta);
+    toast(res.failed ? t('tiles.doneSome', { n: res.failed }) : t('tiles.done'), res.failed ? 'error' : '');
+  } else if (res.aborted) toast(t('tiles.stopped'));
+  else toast(t('tiles.error'), 'error');
+  renderTilesStatus();
+  renderTilesDialog();
+});

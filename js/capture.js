@@ -3,6 +3,7 @@ import { applyI18n, bindLangToggle, t } from './i18n.js';
 import { $, bindThemeToggle, compressImage, copyText, escapeHtml, formatDate, registerSW, toast } from './ui.js';
 import { watchPosition, accuracyLevel, formatAccuracy, pointAccClass, pointAccText } from './geo.js';
 import { openPicker } from './mappick.js';
+import { openOpMap, updateOpMap, setOpFarms } from './opmap.js';
 import { normalizeFile, validateFile, uploadFile, listFiles, fetchFile, deleteFile as deleteCloudFile, saveToDevice, newCloudId, cleanName, renameFile } from './cloud.js';
 import { fileItemHtml } from './cloudui.js';
 import { readFarmFile } from './kml.js';
@@ -209,6 +210,7 @@ function startGPS() {
       current = pos;
       gpsMsg = '';
       renderGPS();
+      updateOpMap();
     },
     (err) => {
       if (err.code === 1) gpsMsg = t('gps.denied');
@@ -347,19 +349,37 @@ async function loadFarms() {
   return farms;
 }
 
+/** Pontos do celular que ainda valem (para distância e mapa). */
+async function livePoints() {
+  return (await getPoints()).filter((p) => !isExpired(p)).map((p) => ({ lat: p.lat, lng: p.lng, name: p.name }));
+}
+
+// Botão "Mapa": abre o mapa do operador (posição ao vivo + KML da fazenda).
 $('#map-btn').addEventListener('click', async () => {
   vibrate(10);
-  const points = (await getPoints()).map((p) => ({ lat: p.lat, lng: p.lng, name: p.name }));
-  const farmsPromise = loadFarms();
-  // Abre já com os pontos; as fazendas entram assim que chegarem.
-  const farms = await Promise.race([farmsPromise, new Promise((r) => setTimeout(() => r(null), 1500))]);
-  openPicker({
+  const points = await livePoints();
+  const stored = (await kvGet('farms')) || [];
+  openOpMap({
     gps: () => current,
-    farms: farms || (await kvGet('farms')) || [],
+    farms: stored,
     points,
-    onPick: (lat, lng) => pickFromMap(lat, lng),
+    onMark: (center) => openMarkPicker(center),
+  });
+  // Atualiza as fazendas do painel em segundo plano.
+  loadFarms().then((farms) => {
+    if (JSON.stringify(farms) !== JSON.stringify(stored)) setOpFarms(farms);
   });
 });
+
+async function openMarkPicker(center) {
+  openPicker({
+    gps: () => current,
+    farms: (await kvGet('farms')) || [],
+    points: await livePoints(),
+    center,
+    onPick: (lat, lng) => pickFromMap(lat, lng),
+  });
+}
 
 function pickFromMap(lat, lng) {
   frozen = { lat, lng, accuracy: null, altitude: null, timestamp: Date.now(), source: 'map' };

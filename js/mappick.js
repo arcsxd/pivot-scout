@@ -8,7 +8,7 @@ import { distanceM, formatDistance } from './geo.js';
 
 let leafletPromise;
 /** Carrega o Leaflet só quando o mapa é aberto (o app abre mais rápido). */
-function loadLeaflet() {
+export function loadLeaflet() {
   if (window.L) return Promise.resolve(window.L);
   leafletPromise ||= new Promise((resolve, reject) => {
     const css = document.createElement('link');
@@ -80,7 +80,7 @@ function renderYou() {
 
 /**
  * Abre o seletor.
- * opts: { gps: () => posição atual|null, farms: [{name, geojson}], points: [{lat,lng,name}],
+ * opts: { gps: () => posição atual|null, farms: [{name, geojson}], points: [{lat,lng,name}], center?: {lat,lng,zoom},
  *         overlay?: {name, geojson} (KML da nuvem, só para ver), onPick(lat, lng) }
  */
 export async function openPicker(opts) {
@@ -127,6 +127,7 @@ export async function openPicker(opts) {
   // Centraliza: KML aberto > GPS > fazendas > último ponto > Brasil.
   const gps = getGps();
   if (opts.overlay && overlayLayer.getLayers().length) map.fitBounds(L.featureGroup(overlayLayer.getLayers()).getBounds().pad(0.15), { animate: false, maxZoom: 18 });
+  else if (opts.center) map.setView([opts.center.lat, opts.center.lng], Math.max(opts.center.zoom || 17, 16), { animate: false });
   else if (gps) map.setView([gps.lat, gps.lng], 17, { animate: false });
   else if (farmLayer.getLayers().length) map.fitBounds(L.featureGroup(farmLayer.getLayers()).getBounds().pad(0.1), { animate: false });
   else if (opts.points?.length) map.setView([opts.points[0].lat, opts.points[0].lng], 16, { animate: false });

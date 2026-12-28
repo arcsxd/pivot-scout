@@ -189,8 +189,15 @@ async function pages(route) {
 async function wire(ctx) {
   await ctx.route('https://api.github.com/**', github);
   await ctx.route(/\/pivot-scout\/(teams|admin)\.json/, pages);
-  await ctx.route(/arcgisonline\.com/, (r) => r.abort());
+  await ctx.route(/arcgisonline\.com/, (r) =>
+    tileMode === 'png' && /World_Imagery\/MapServer\/tile\//.test(r.request().url())
+      ? (tileHits++, r.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: TILE_PNG }))
+      : r.abort(),
+  );
 }
+let tileMode = 'abort'; // 'png' = servidor de satélite responde (teste do mapa offline)
+let tileHits = 0;
+const TILE_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
 const browser = await chromium.launch();
 const ADMIN_PW = 'senha-admin-123';
@@ -484,8 +491,62 @@ try {
   await panel2.waitForSelector('#admin-link:not([hidden])');
   log('senha de admin entra no painel');
 
-  // ---------- Celular: marcar ponto pelo mapa ----------
+  // ---------- Celular: mapa do operador ----------
+  // KML da fazenda importado de novo no painel (o teste anterior removeu)
+  await panel.click('#farms-btn');
+  panel.once('dialog', (d) => d.accept(d.defaultValue()));
+  await panel.setInputFiles('#farm-file', join(ROOT, 'tests/fixtures/fazenda.kml'));
+  await panel.waitForFunction(() => document.querySelector('#farms-count').textContent === '1', null, { timeout: 20000 });
+  await panel.click('#farm-close');
   await cap.click('#map-btn');
+  await cap.waitForSelector('#op-map[open]');
+  await cap.waitForFunction(() => window.__pivotOpMap);
+  // GPS em -15.7790, -47.9300: dentro do Talhão 1 (KML importado no painel)
+  await cap.waitForFunction(() => document.querySelector('#op-where').textContent === 'Talhão 1', null, { timeout: 15000 });
+  assert.equal(await cap.textContent('#op-where-sub'), 'Fazenda Santa Rita');
+  assert.equal(await cap.textContent('#op-acc'), '±3.0 m');
+  assert.ok(await cap.locator('#op-map .op-you .op-dot').count(), 'bolinha da posição');
+  assert.ok(await cap.locator('#op-map .farm-label', { hasText: 'Talhão 1' }).count(), 'nome do talhão no mapa');
+  assert.match(await cap.textContent('#op-near'), /Ponto mais próximo: .+ · \d/);
+  assert.equal(await cap.textContent('#op-tiles-status'), 'Mapa offline não baixado');
+  // Bússola: a leitura do celular gira o cone de direção e esconde o botão
+  await cap.evaluate(() =>
+    'ondeviceorientationabsolute' in window
+      ? window.dispatchEvent(Object.assign(new Event('deviceorientationabsolute'), { absolute: true, alpha: 270 })) // Android: 360 − 270 = 90°
+      : window.dispatchEvent(Object.assign(new Event('deviceorientation'), { webkitCompassHeading: 90 })), // iPhone
+  );
+  assert.equal(await cap.evaluate(() => document.querySelector('.op-cone').style.transform), 'rotate(90deg)');
+  assert.equal(await cap.isHidden('#op-compass'), true);
+  await cap.screenshot({ path: join(SHOTS, '10a-celular-mapa-operador.png') });
+  // Fora da fazenda: mostra a distância até a área mais próxima
+  await phone.setGeolocation({ latitude: -15.7950, longitude: -47.9300, accuracy: 3 });
+  await cap.waitForFunction(() => document.querySelector('#op-where').textContent === 'Fora das áreas da fazenda', null, { timeout: 10000 });
+  assert.match(await cap.textContent('#op-where-sub'), /^1.1 km de Fazenda Santa Rita · Talhão 1$/);
+  await phone.setGeolocation({ latitude: -15.7790, longitude: -47.9300, accuracy: 3 });
+  await cap.waitForFunction(() => document.querySelector('#op-where').textContent === 'Talhão 1');
+  log('mapa do operador: posição ao vivo, talhão atual, distância até a área e ponto mais próximo');
+
+  // Baixar mapa offline da fazenda e abrir sem internet
+  tileMode = 'png';
+  await cap.click('#op-offline-btn');
+  await cap.waitForSelector('#tiles-dlg[open]');
+  const planText = await cap.textContent('#tiles-info');
+  const nTiles = Number(planText.match(/^([\d.]+) imagens/)[1].replace(/\./g, ''));
+  assert.ok(nTiles > 50 && nTiles <= 4000, planText);
+  await cap.click('#tiles-download');
+  await cap.waitForFunction(() => document.querySelector('#toast').textContent.includes('Mapa offline salvo'), null, { timeout: 60000 });
+  assert.equal(await cap.evaluate(async () => (await (await caches.open('ps-tiles')).keys()).length), nTiles);
+  assert.match(await cap.textContent('#tiles-saved'), /Mapa offline salvo em .+ \(zoom até \d+\)/);
+  await cap.screenshot({ path: join(SHOTS, '10b-celular-mapa-offline.png') });
+  await cap.click('#tiles-close');
+  tileMode = 'abort';
+  await phone.setOffline(true);
+  assert.equal(await cap.isHidden('#op-offline'), true, 'com mapa salvo não mostra aviso de sem satélite');
+  await phone.setOffline(false);
+  log('mapa offline: baixa as imagens da área da fazenda para o celular');
+
+  // ---------- Celular: marcar ponto pelo mapa (a partir do mapa do operador) ----------
+  await cap.click('#op-mark');
   await cap.waitForSelector('#map-picker[open]');
   await cap.waitForFunction(() => window.__pivotPickMap);
   await cap.waitForFunction(() => document.querySelector('#pick-dist').textContent.includes('0 m de você'));
@@ -800,6 +861,26 @@ try {
   await swPage.reload();
   await swPage.waitForSelector('#login:not([hidden])');
   log('app abre sem internet (service worker)');
+
+  // Satélite sem internet: o service worker entrega as imagens baixadas
+  const tileUrlOf = (z, lat, lng) => {
+    const x = Math.floor(((lng + 180) / 360) * 2 ** z);
+    const r = (lat * Math.PI) / 180;
+    const y = Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** z);
+    return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+  };
+  const saved = tileUrlOf(16, -15.779, -47.93);
+  const missing = tileUrlOf(16, -10, -40);
+  await swPage.evaluate(async ([u, b64]) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    await (await caches.open('ps-tiles')).put(u, new Response(bytes, { headers: { 'content-type': 'image/png' } }));
+  }, [saved, TILE_PNG.toString('base64')]);
+  const offlineTiles = await swPage.evaluate(async ([a, b]) => {
+    const load = (u) => new Promise((res) => { const img = new Image(); img.onload = () => res(true); img.onerror = () => res(false); img.src = u; });
+    return [await load(a), await load(b)];
+  }, [saved, missing]);
+  assert.deepEqual(offlineTiles, [true, false], 'imagem salva abre sem internet; a não salva não');
+  log('sem internet o satélite abre com as imagens do mapa offline (service worker)');
 
   console.log('\nTODOS OS TESTES PASSARAM. Screenshots em', SHOTS);
 } finally {

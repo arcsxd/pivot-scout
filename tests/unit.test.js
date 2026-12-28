@@ -140,3 +140,42 @@ test('mensagens antigas continuam sendo entendidas', () => {
   assert.equal(actParse('Área enviada pelo celular: X').type, 'farm_add');
   assert.equal(actParse('Merge branch x').type, 'skip');
 });
+
+import { tileRange, countTiles, chooseMaxZoom, farmsBounds, planDownload, tileUrl, MAX_TILES } from '../js/tiles.js';
+import { nearestFarmArea } from '../js/kml.js';
+
+const farmFixture = [{
+  name: 'Fazenda Santa Rita',
+  geojson: { type: 'FeatureCollection', features: [
+    { type: 'Feature', properties: { name: 'Talhão 1' }, geometry: { type: 'Polygon', coordinates: [[[-47.935, -15.785], [-47.925, -15.785], [-47.925, -15.775], [-47.935, -15.775], [-47.935, -15.785]]] } },
+    { type: 'Feature', properties: { name: 'Sede' }, geometry: { type: 'Point', coordinates: [-47.94, -15.79] } },
+  ] },
+}];
+
+test('tiles: faixa e contagem batem com o esquema XYZ', () => {
+  // zoom 10: x = floor((-47.93+180)/360*1024) = 375; y = 557 (cálculo de Mercator à mão)
+  const r = tileRange({ south: -15.79, west: -47.93, north: -15.78, east: -47.92 }, 10);
+  assert.deepEqual([r.x0, r.x1, r.y0, r.y1], [375, 375, 557, 557]);
+  assert.equal(countTiles({ south: -15.79, west: -47.93, north: -15.78, east: -47.92 }, 10, 10), 1);
+  assert.equal(tileUrl(10, 375, 557), 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/10/557/375');
+});
+
+test('tiles: plano da fazenda respeita o limite de imagens', () => {
+  const b = farmsBounds(farmFixture);
+  assert.ok(b.south < -15.79 && b.north > -15.775 && b.west < -47.94 && b.east > -47.925, 'margem em volta');
+  const plan = planDownload(farmFixture);
+  assert.ok(plan.count <= MAX_TILES && plan.maxZoom >= 14 && plan.maxZoom <= 18);
+  assert.equal(planDownload([]), null);
+  // Área enorme (~100 km): o zoom cai para caber no limite
+  const big = { south: -16.3, west: -48.4, north: -15.3, east: -47.4 };
+  const z = chooseMaxZoom(big);
+  assert.ok(z < 18 && (countTiles(big, 10, z) <= MAX_TILES || z === 14));
+});
+
+test('talhão e distância até a área mais próxima', () => {
+  assert.equal(farmLabel(-15.78, -47.93, farmFixture), 'Fazenda Santa Rita · Talhão 1');
+  assert.equal(farmLabel(-15.80, -47.93, farmFixture), '');
+  const near = nearestFarmArea(-15.795, -47.93, farmFixture); // ~1,1 km ao sul do talhão
+  assert.equal(near.label, 'Fazenda Santa Rita · Talhão 1');
+  assert.ok(Math.abs(near.m - 1105) < 30, `distância ${near.m}`);
+});
