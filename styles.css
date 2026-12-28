@@ -1576,3 +1576,6 @@ html.no-page-zoom, html.no-page-zoom body { touch-action: pan-x pan-y; }
 .mini-card .leaflet-control-zoom { margin: 0 10px 10px 0; border: 1px solid rgb(255 214 102 / 0.45); box-shadow: none; }
 .mini-card .leaflet-control-zoom a { width: 32px; height: 32px; line-height: 30px; background: rgb(11 12 10 / 0.8); color: #fff; border-color: rgb(255 214 102 / 0.3); }
 .mini-card .mini-info { right: 60px; }
+
+.foot .foot-news { color: var(--muted); text-decoration-color: color-mix(in srgb, var(--muted) 45%, transparent); font-size: 0.85rem; font-weight: 500; }
+.whats-new .wn-body { max-height: min(60dvh, 520px); overflow-y: auto; overscroll-behavior: contain; margin-right: -6px; padding-right: 6px; }

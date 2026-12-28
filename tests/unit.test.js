@@ -181,7 +181,7 @@ test('talhão e distância até a área mais próxima', () => {
 });
 
 import { farmTeamId, farmVisibleTo } from '../js/farms.js';
-import { unseenNotes, CHANGELOG } from '../js/changelog.js';
+import { unseenNotes, historyNotes, CHANGELOG } from '../js/changelog.js';
 import { APP_VERSION } from '../js/config.js';
 
 test('fazenda por equipe: cada equipe vê só as suas e as de todas', () => {
@@ -213,4 +213,5 @@ test('novidades: aparecem uma vez, só as que a pessoa não viu', () => {
   const log = [{ v: 'v3', pt: [] }, { v: 'v2', pt: ['x'] }];
   assert.deepEqual(unseenNotes('v1', 'v3', log).map((e) => e.v), ['v2'], 'versão sem nada para o operador não aparece');
   assert.deepEqual(unseenNotes('v2', 'v3', log), []);
+  assert.deepEqual(historyNotes('v3', [{ v: 'v1', pt: ['a'] }, ...log]).map((e) => e.v), ['v2', 'v1'], 'histórico: todas com novidade, mais nova primeiro');
 });

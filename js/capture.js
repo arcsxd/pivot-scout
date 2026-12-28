@@ -5,7 +5,7 @@ import { watchPosition, accuracyLevel, formatAccuracy, pointAccClass, pointAccTe
 import { openPicker } from './mappick.js';
 import { openOpMap, updateOpMap, setOpFarms, startMiniMap } from './opmap.js';
 import { farmVisibleTo } from './farms.js';
-import { showWhatsNew } from './changelog.js';
+import { showWhatsNew, showChangelog } from './changelog.js';
 import { normalizeFile, validateFile, uploadFile, listFiles, fetchFile, deleteFile as deleteCloudFile, saveToDevice, newCloudId, cleanName, renameFile } from './cloud.js';
 import { fileItemHtml } from './cloudui.js';
 import { readFarmFile } from './kml.js';
@@ -394,6 +394,7 @@ async function openFullMap() {
   refreshFarms(); // fazendas novas do painel entram em segundo plano
 }
 $('#mini-open').addEventListener('click', openFullMap);
+$('#whats-new-btn').addEventListener('click', showChangelog); // reler as novidades
 
 // Tela do app sem zoom (pinça ou toque duplo); os mapas têm zoom próprio.
 document.documentElement.classList.add('no-page-zoom');

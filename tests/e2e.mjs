@@ -901,15 +901,15 @@ try {
   await wire(wnCtx, { whatsNew: true });
   const wn = await wnCtx.newPage();
   await wn.goto(BASE + 'index.html');
-  await wn.evaluate(() => localStorage.setItem('ps-seen-version', 'v20')); // estava na v20
+  await wn.evaluate(() => localStorage.setItem('ps-seen-version', 'v21')); // estava na v21
   await wn.reload();
   await wn.fill('#code', codeNorte);
   await wn.fill('#operator', 'Ana');
   await wn.click('#login-form button');
   await wn.waitForSelector('#whats-new[open]');
-  assert.match(await wn.textContent('#whats-new'), new RegExp(`${APP_VERSION}[\\s\\S]*zoom na miniatura[\\s\\S]*v22[\\s\\S]*fazendas da sua equipe[\\s\\S]*v21[\\s\\S]*Miniatura do mapa`));
+  assert.match(await wn.textContent('#whats-new'), new RegExp(`${APP_VERSION}[\\s\\S]*Novidades[\\s\\S]*v23[\\s\\S]*zoom na miniatura[\\s\\S]*v22[\\s\\S]*fazendas da sua equipe`));
   assert.doesNotMatch(await wn.textContent('#whats-new'), /admin|painel/i, 'só o que é do operador');
-  assert.doesNotMatch(await wn.textContent('#whats-new'), /v20/, 'não repete o que já viu');
+  assert.doesNotMatch(await wn.textContent('#whats-new'), /v21/, 'não repete o que já viu');
   await wn.screenshot({ path: join(SHOTS, '22-celular-novidades.png') });
   await wn.click('#wn-ok');
   assert.equal(await wn.evaluate(() => localStorage.getItem('ps-seen-version')), APP_VERSION);
@@ -917,6 +917,17 @@ try {
   await wn.waitForSelector('#app:not([hidden])');
   await wn.waitForTimeout(800);
   assert.equal(await wn.locator('#whats-new[open]').count(), 0, 'não aparece de novo');
+  // Reler: link "Novidades" no rodapé abre o histórico completo
+  await wn.click('#whats-new-btn');
+  await wn.waitForSelector('#whats-new[open]');
+  const hist = await wn.textContent('#whats-new');
+  assert.match(hist, /Novidades do app/);
+  for (const v of ['v19', 'v20', 'v21', 'v22', APP_VERSION]) assert.ok(hist.includes(v), `histórico com ${v}`);
+  await wn.locator('#whats-new .wn-body').evaluate((el) => (el.scrollTop = 0));
+  await wn.screenshot({ path: join(SHOTS, '23-celular-historico-novidades.png') });
+  await wn.click('#wn-ok');
+  await wn.waitForFunction(() => !document.querySelector('#whats-new').open);
+  log('rodapé: "Novidades" reabre o histórico de alterações');
   // Equipe Norte: vê a fazenda que agora é de todas, mas não a da Pelican
   await wn.click('#mini-open');
   await wn.waitForSelector('#op-map[open]');

@@ -10,6 +10,11 @@ const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 
 export const CHANGELOG = [
   {
+    v: 'v24',
+    pt: ['Para reler as novidades, toque em "Novidades" no rodapé do app.'],
+    en: ['To read the release notes again, tap "What\'s new" at the bottom of the app.'],
+  },
+  {
     v: 'v23',
     pt: [
       'Dá para dar zoom na miniatura do mapa com dois dedos ou nos botões + e −. Um toque nela abre o mapa em tela cheia.',
@@ -75,13 +80,8 @@ function markSeen() {
   } catch { /* sem armazenamento: aparece de novo, sem problema */ }
 }
 
-/** Mostra a janela de novidades se houver algo que a pessoa não viu. */
-export function showWhatsNew() {
-  const notes = unseenNotes(readSeen());
-  if (!notes.length) {
-    markSeen();
-    return false;
-  }
+/** Monta e abre a janela com as entradas dadas. */
+function openDialog(notes, title, { history = false } = {}) {
   const lang = getLang() === 'pt' ? 'pt' : 'en';
   let dlg = document.getElementById('whats-new');
   if (!dlg) {
@@ -90,25 +90,47 @@ export function showWhatsNew() {
     dlg.className = 'whats-new';
     document.body.appendChild(dlg);
   }
+  dlg.classList.toggle('history', history);
   dlg.innerHTML = `
     <div class="wn-head">
       <span class="wn-badge">${escapeHtml(APP_VERSION)}</span>
-      <h2>${escapeHtml(t('wn.title'))}</h2>
+      <h2>${escapeHtml(title)}</h2>
     </div>
+    <div class="wn-body">
     ${notes
       .map(
         (e) => `<section class="wn-ver">
-      ${notes.length > 1 ? `<h3>${escapeHtml(e.v)}</h3>` : ''}
+      ${notes.length > 1 ? `<h3>${escapeHtml(e.v)}${e.v === APP_VERSION && history ? ` · ${escapeHtml(t('wn.current'))}` : ''}</h3>` : ''}
       <ul>${(e[lang] || e.pt).map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
     </section>`,
       )
       .join('')}
-    <button id="wn-ok" class="btn-primary" type="button">${escapeHtml(t('wn.ok'))}</button>`;
+    </div>
+    <button id="wn-ok" class="btn-primary" type="button">${escapeHtml(t(history ? 'wn.close' : 'wn.ok'))}</button>`;
   dlg.querySelector('#wn-ok').addEventListener('click', () => {
     markSeen();
     dlg.close();
   });
   dlg.addEventListener('close', markSeen, { once: true });
   dlg.showModal();
+}
+
+/** Mostra a janela de novidades se houver algo que a pessoa não viu. */
+export function showWhatsNew() {
+  const notes = unseenNotes(readSeen());
+  if (!notes.length) {
+    markSeen();
+    return false;
+  }
+  openDialog(notes, t('wn.title'));
   return true;
+}
+
+/** Todas as versões com novidades para o operador (mais nova primeiro). */
+export const historyNotes = (current = APP_VERSION, log = CHANGELOG) =>
+  log.filter((e) => e.pt?.length && num(e.v) <= num(current)).sort((a, b) => num(b.v) - num(a.v));
+
+/** Abre o histórico completo (link "Novidades" no rodapé). */
+export function showChangelog() {
+  openDialog(historyNotes(), t('wn.history'), { history: true });
 }
