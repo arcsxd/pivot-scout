@@ -111,22 +111,22 @@ export function registerSW() {
   }
 }
 
-// ---------- Tema: automático (segue o aparelho), claro ou escuro ----------
+// ---------- Tema: automático (segue o aparelho), claro, escuro ou sol forte ----------
 const THEME_KEY = 'ps-theme';
-const THEME_ICON = { auto: 'contrast', light: 'sun', dark: 'moon' };
+const THEME_ICON = { auto: 'contrast', light: 'sun', dark: 'moon', sun: 'sun-max' };
 const THEME_LABEL = {
-  pt: { auto: 'Tema: automático (segue o aparelho)', light: 'Tema: claro', dark: 'Tema: escuro' },
-  en: { auto: 'Theme: automatic (follows the device)', light: 'Theme: light', dark: 'Theme: dark' },
+  pt: { auto: 'Tema: automático (segue o aparelho)', light: 'Tema: claro', dark: 'Tema: escuro', sun: 'Tema: sol forte (alto contraste, letras maiores)' },
+  en: { auto: 'Theme: automatic (follows the device)', light: 'Theme: light', dark: 'Theme: dark', sun: 'Theme: bright sun (high contrast, larger text)' },
 };
 function getTheme() {
   try {
     const v = localStorage.getItem(THEME_KEY);
-    return v === 'light' || v === 'dark' ? v : 'auto';
+    return v === 'light' || v === 'dark' || v === 'sun' ? v : 'auto';
   } catch {
     return 'auto';
   }
 }
-const BAR = { light: '#f7f3e9', dark: '#0b0c0a' };
+const BAR = { light: '#f7f3e9', dark: '#0b0c0a', sun: '#ffffff' };
 function applyTheme(mode) {
   if (mode === 'auto') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = mode;
@@ -137,7 +137,7 @@ function applyTheme(mode) {
     m.setAttribute('content', mode === 'auto' ? BAR[scheme] : BAR[mode]);
   });
 }
-/** Liga o botão ☀/☾: automático → claro → escuro. */
+/** Liga o botão de tema: automático → claro → escuro → sol forte. */
 export function bindThemeToggle(btn) {
   if (!btn) return;
   const render = () => {
@@ -150,7 +150,7 @@ export function bindThemeToggle(btn) {
   };
   render();
   btn.addEventListener('click', () => {
-    const next = { auto: 'light', light: 'dark', dark: 'auto' }[getTheme()];
+    const next = { auto: 'light', light: 'dark', dark: 'sun', sun: 'auto' }[getTheme()];
     try {
       if (next === 'auto') localStorage.removeItem(THEME_KEY);
       else localStorage.setItem(THEME_KEY, next);

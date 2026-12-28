@@ -525,6 +525,31 @@ try {
   await cap.click('#op-close');
   await phone.setGeolocation({ latitude: -15.7790, longitude: -47.9300, accuracy: 3 });
   log('tela do app sem zoom; miniatura com zoom e toque para abrir o mapa grande');
+
+  // Modo sol forte: 4ª opção do botão de tema (automático → claro → escuro → sol forte)
+  for (let k = 0; k < 3; k++) await cap.click('#theme-btn');
+  assert.equal(await cap.evaluate(() => document.documentElement.dataset.theme), 'sun');
+  assert.match(await cap.textContent('#toast'), /sol forte/);
+  assert.equal(await cap.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(255, 255, 255)');
+  assert.equal(await cap.evaluate(() => getComputedStyle(document.body).color), 'rgb(0, 0, 0)');
+  assert.equal(await cap.evaluate(() => localStorage.getItem('ps-theme')), 'sun');
+  await cap.waitForTimeout(2800); // toast some
+  await cap.evaluate(() => window.scrollTo(0, 0));
+  await cap.screenshot({ path: join(SHOTS, '25a-sol-forte-gps.png') });
+  await cap.evaluate(() => window.scrollTo(0, document.querySelector('#mini-card').getBoundingClientRect().top + window.scrollY - 70));
+  await cap.waitForTimeout(400);
+  await cap.screenshot({ path: join(SHOTS, '25b-sol-forte-lista.png') });
+  await cap.click('#mini-open');
+  await cap.waitForSelector('#op-map[open]');
+  await cap.waitForTimeout(500);
+  await cap.screenshot({ path: join(SHOTS, '25c-sol-forte-mapa.png') });
+  await cap.click('#op-close');
+  await cap.reload(); // continua no sol forte depois de abrir de novo
+  await cap.waitForSelector('#app:not([hidden])');
+  assert.equal(await cap.evaluate(() => document.documentElement.dataset.theme), 'sun');
+  await cap.click('#theme-btn'); // volta para automático
+  assert.equal(await cap.evaluate(() => document.documentElement.dataset.theme), undefined);
+  log('modo sol forte: alto contraste, fica salvo e volta pelo botão de tema');
   await cap.click('#mini-open');
   await cap.waitForSelector('#op-map[open]');
   await cap.waitForFunction(() => window.__pivotOpMap);

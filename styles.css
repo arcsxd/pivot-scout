@@ -146,7 +146,8 @@
     color-scheme: light;
   }
 }
-:root[data-theme='light'] {
+:root[data-theme='light'],
+:root[data-theme='sun'] {
   --bg: #f2eee3;
   --bg-2: #ebe5d6;
   --surface: #fffdf8;
@@ -1580,3 +1581,82 @@ html.no-page-zoom, html.no-page-zoom body { touch-action: pan-x pan-y; }
 .foot .foot-news { color: var(--muted); text-decoration-color: color-mix(in srgb, var(--muted) 45%, transparent); font-size: 0.85rem; font-weight: 500; }
 .whats-new .wn-body { max-height: min(60dvh, 520px); overflow-y: auto; overscroll-behavior: contain; margin-right: -6px; padding-right: 6px; }
 .file-owner { margin: 6px 0 0; max-width: 260px; }
+
+/* =========================================================
+   Modo sol forte: para ler no campo sob o sol.
+   Branco puro, texto preto, letras maiores e mais grossas, bordas fortes,
+   sem foto nem transparências. O cartão do GPS fica preto sólido.
+   ========================================================= */
+:root[data-theme='sun'] {
+  --bg: #ffffff;
+  --bg-2: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f2f2f2;
+  --surface-3: #e4e4e4;
+  --glass: #ffffff;
+  --glass-2: #ffffff;
+  --ink: #000000;
+  --ink-2: #111111;
+  --muted: #2b2b2b;
+  --line: rgb(0 0 0 / 0.45);
+  --line-2: rgb(0 0 0 / 0.7);
+  --gold: #7a4f00;
+  --gold-2: #5c3b00;
+  --gold-line: rgb(0 0 0 / 0.55);
+  --brand: #7a4f00;
+  --good: #00692d;
+  --good-bg: #d6f5e1;
+  --ok: #6b4200;
+  --ok-bg: #ffe9a8;
+  --bad: #a80000;
+  --bad-bg: #ffd9d6;
+  --info: #0033a0;
+  --info-bg: #dbe6ff;
+  --shadow-1: none;
+  --shadow-2: none;
+  --shadow-3: 0 0 0 2px #000;
+  --sheet-bg: #ffffff;
+  --float-bg: #ffffff;
+  --dock-fade: #ffffff;
+  --input-bg: #ffffff;
+  --placeholder: rgb(0 0 0 / 0.55);
+  --toolbar-bg: #ffffff;
+  --topbar-bg: #ffffff;
+  --backdrop: rgb(0 0 0 / 0.6);
+  font-size: 112.5%;
+}
+:root[data-theme='sun'] body { font-size: 18px; font-weight: 600; }
+:root[data-theme='sun'] body.app-capture::before,
+:root[data-theme='sun'] body.app-capture::after { display: none; }
+:root[data-theme='sun'] .muted, :root[data-theme='sun'] .small-text { color: #1a1a1a; }
+:root[data-theme='sun'] .card,
+:root[data-theme='sun'] .point-list > li,
+:root[data-theme='sun'] .file-item,
+:root[data-theme='sun'] .sync-chip,
+:root[data-theme='sun'] .icon-btn,
+:root[data-theme='sun'] .btn-ghost,
+:root[data-theme='sun'] .btn,
+:root[data-theme='sun'] .badge,
+:root[data-theme='sun'] input,
+:root[data-theme='sun'] select { border: 2px solid #000; box-shadow: none; backdrop-filter: none; }
+:root[data-theme='sun'] .topbar { border-bottom: 2px solid #000; backdrop-filter: none; }
+:root[data-theme='sun'] .capture-btn, :root[data-theme='sun'] .btn-primary { border: 2px solid #000; color: #000; font-weight: 800; box-shadow: none; }
+:root[data-theme='sun'] .capture-btn .burst { display: none; }
+:root[data-theme='sun'] .eyebrow, :root[data-theme='sun'] .points-head h2 { color: #000; }
+:root[data-theme='sun'] .copyable, :root[data-theme='sun'] .mono { font-weight: 800; }
+/* Cartão do GPS: preto sólido, sem foto, números brancos bem grandes */
+:root[data-theme='sun'] .hero-gold { background: #000; border: 2px solid #000; box-shadow: none; --gold: #ffd000; --gold-2: #ffe066; --glass: #000; --glass-line: rgb(255 255 255 / 0.55); }
+:root[data-theme='sun'] .hero-gold .hero-bg { display: none; }
+:root[data-theme='sun'] .hero-gold .coords > div,
+:root[data-theme='sun'] .hero-gold .hero-info { background: #000; border: 2px solid rgb(255 255 255 / 0.6); }
+:root[data-theme='sun'] .hero-gold output { color: #fff; font-weight: 800; }
+:root[data-theme='sun'] .hero-gold .hero-info p { color: #fff; font-weight: 600; }
+:root[data-theme='sun'] .gauge-value { color: #fff; }
+/* Miniatura e mapa: rótulos sobre fundo sólido */
+:root[data-theme='sun'] .mini-card { border: 2px solid #000; }
+:root[data-theme='sun'] .mini-shade { background: linear-gradient(180deg, rgb(0 0 0 / 0) 35%, rgb(0 0 0 / 0.88) 100%); }
+:root[data-theme='sun'] .pick-hint, :root[data-theme='sun'] .op-side .icon-btn, :root[data-theme='sun'] .pick-top .icon-btn { background: #fff; color: #000; border: 2px solid #000; }
+:root[data-theme='sun'] .pick-bottom { border-top: 2px solid #000; }
+:root[data-theme='sun'] #toast { background: #000; color: #fff; border: 2px solid #000; font-weight: 700; }
+:root[data-theme='sun'] .whats-new { border: 2px solid #000; }
+:root[data-theme='sun'] .foot .foot-news { color: #000; }
