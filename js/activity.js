@@ -15,6 +15,7 @@ export const LABELS = {
   expire: 'Expira ponto',
   farm_add: 'Importa fazenda',
   farm_del: 'Remove fazenda',
+  farm_team: 'Fazenda da equipe',
   file_blob: 'Nuvem arquivo',
   file_add: 'Nuvem envia',
   file_rename: 'Nuvem renomeia',

@@ -179,3 +179,35 @@ test('talhão e distância até a área mais próxima', () => {
   assert.equal(near.label, 'Fazenda Santa Rita · Talhão 1');
   assert.ok(Math.abs(near.m - 1105) < 30, `distância ${near.m}`);
 });
+
+import { farmTeamId, farmVisibleTo } from '../js/farms.js';
+import { unseenNotes, CHANGELOG } from '../js/changelog.js';
+import { APP_VERSION } from '../js/config.js';
+
+test('fazenda por equipe: cada equipe vê só as suas e as de todas', () => {
+  const a = { role: 'team', team_id: 'AAA', team_label: 'Equipe A' };
+  const b = { role: 'team', team_id: 'BBB', team_label: 'Equipe B' };
+  const admin = { role: 'admin', team_id: 'ADMIN', team_label: 'Admin' };
+  const deA = { name: 'F1', team_id: 'AAA', team_label: 'Equipe A' };
+  const todas = { name: 'F2', team_id: null, team_label: '' };
+  const antigaA = { name: 'F3', team_label: 'Equipe A' }; // antes do campo team_id
+  const antigaAdmin = { name: 'F4', team_label: 'Admin' };
+  assert.deepEqual([deA, todas, antigaA, antigaAdmin].map((f) => farmVisibleTo(f, a)), [true, true, true, true]);
+  assert.deepEqual([deA, todas, antigaA, antigaAdmin].map((f) => farmVisibleTo(f, b)), [false, true, false, true]);
+  assert.ok([deA, todas, antigaA, antigaAdmin].every((f) => farmVisibleTo(f, admin)));
+  const teams = [{ id: 'AAA', label: 'Equipe A' }];
+  assert.equal(farmTeamId(deA, teams), 'AAA');
+  assert.equal(farmTeamId(todas, teams), null);
+  assert.equal(farmTeamId(antigaA, teams), 'AAA');
+  assert.equal(farmTeamId(antigaAdmin, teams), null);
+  assert.equal(farmTeamId({ team_label: 'Sumiu' }, teams), undefined);
+});
+
+test('novidades: aparecem uma vez, só as que a pessoa não viu', () => {
+  assert.equal(CHANGELOG[0].v, APP_VERSION, 'versão atual tem novidades no changelog');
+  assert.deepEqual(unseenNotes('v21', 'v22').map((e) => e.v), ['v22']);
+  assert.deepEqual(unseenNotes('v19', 'v22').map((e) => e.v), ['v22', 'v21', 'v20']);
+  assert.deepEqual(unseenNotes('v10', 'v22').length, 3, 'no máximo 3');
+  assert.deepEqual(unseenNotes('v22', 'v22'), []);
+  assert.deepEqual(unseenNotes(null, 'v22').map((e) => e.v), ['v22'], 'primeiro uso: só a atual');
+});

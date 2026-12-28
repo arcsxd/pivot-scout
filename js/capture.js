@@ -4,6 +4,8 @@ import { $, bindThemeToggle, compressImage, copyText, escapeHtml, formatDate, re
 import { watchPosition, accuracyLevel, formatAccuracy, pointAccClass, pointAccText } from './geo.js';
 import { openPicker } from './mappick.js';
 import { openOpMap, updateOpMap, setOpFarms, startMiniMap } from './opmap.js';
+import { farmVisibleTo } from './farms.js';
+import { showWhatsNew } from './changelog.js';
 import { normalizeFile, validateFile, uploadFile, listFiles, fetchFile, deleteFile as deleteCloudFile, saveToDevice, newCloudId, cleanName, renameFile } from './cloud.js';
 import { fileItemHtml } from './cloudui.js';
 import { readFarmFile } from './kml.js';
@@ -157,6 +159,7 @@ function showApp() {
   renderCloud();
   sendCloudOutbox().then(() => refreshCloud({ announce: false }));
   startMap();
+  showWhatsNew(); // uma vez depois de cada atualização
 }
 
 // ---------- Presença (admin vê quem está online) ----------
@@ -346,15 +349,17 @@ async function loadFarms() {
         }
         const f = await gh.getFile(e.path);
         if (f) {
-          const { name, geojson } = JSON.parse(f.text);
-          fresh.push({ name, geojson, sha: e.sha });
+          const rec = JSON.parse(f.text);
+          const owner = 'team_id' in rec ? { team_id: rec.team_id ?? null } : {};
+          fresh.push({ name: rec.name, geojson: rec.geojson, team_label: rec.team_label, ...owner, sha: e.sha });
         }
       }
       farms = fresh;
       await kvSet('farms', farms);
     } catch { /* usa as guardadas */ }
   }
-  return farms;
+  // Cada equipe só vê as fazendas dela (e as marcadas para todas).
+  return farms.filter((f) => farmVisibleTo(f, session));
 }
 
 /** Pontos do celular que ainda valem (para distância e mapa). */
@@ -373,7 +378,7 @@ async function refreshFarms() {
 }
 
 async function startMap() {
-  shownFarms = (await kvGet('farms')) || [];
+  shownFarms = ((await kvGet('farms')) || []).filter((f) => farmVisibleTo(f, session));
   await startMiniMap({ gps: () => current, farms: shownFarms, points: await livePoints() });
   refreshFarms();
 }
@@ -392,7 +397,7 @@ $('#mini-open').addEventListener('click', async () => {
 async function openMarkPicker(center) {
   openPicker({
     gps: () => current,
-    farms: (await kvGet('farms')) || [],
+    farms: ((await kvGet('farms')) || []).filter((f) => farmVisibleTo(f, session)),
     points: await livePoints(),
     center,
     onPick: (lat, lng) => pickFromMap(lat, lng),
@@ -555,7 +560,7 @@ $('#cloud-list').addEventListener('click', async (e) => {
       const { geojson } = await readFarmFile(await fetchFile(gh, meta));
       openPicker({
         gps: () => current,
-        farms: (await kvGet('farms')) || [],
+        farms: ((await kvGet('farms')) || []).filter((f) => farmVisibleTo(f, session)),
         points: (await getPoints()).map((p) => ({ lat: p.lat, lng: p.lng, name: p.name })),
         overlay: { name: meta.name, geojson },
         onPick: (lat, lng) => pickFromMap(lat, lng),

@@ -1,0 +1,108 @@
+// Novidades da versão: aparecem uma única vez depois que o app atualiza.
+// AO PUBLICAR UMA VERSÃO NOVA: acrescente uma entrada no topo (mesmo número
+// de APP_VERSION em config.js), com frases curtas para o operador.
+import { APP_VERSION } from './config.js';
+import { getLang, t } from './i18n.js';
+const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+export const CHANGELOG = [
+  {
+    v: 'v22',
+    pt: [
+      'Cada equipe agora vê só as fazendas dela, no painel e no celular.',
+      'O admin escolhe no painel qual equipe vê cada KML de fazenda (ou todas as equipes).',
+      'Novidades da versão: esta janela aparece uma vez sempre que o app atualizar.',
+    ],
+    en: [
+      'Each team now sees only its own farms, on the panel and on the phone.',
+      'The admin chooses on the panel which team sees each farm KML (or all teams).',
+      "What's new: this window shows once whenever the app updates.",
+    ],
+  },
+  {
+    v: 'v21',
+    pt: [
+      'Miniatura do mapa na tela inicial do celular: toque nela para abrir o mapa em tela cheia.',
+      'Longe da fazenda, o mapa abre mostrando a fazenda. Botão novo "Ver fazendas".',
+    ],
+    en: ['Map thumbnail on the phone home screen: tap it to open the full map.', 'Far from the farm, the map opens showing the farm. New "Show farms" button.'],
+  },
+  {
+    v: 'v20',
+    pt: [
+      'Mapa do operador: sua posição ao vivo com direção, o KML da fazenda, o talhão onde você está e a distância até o ponto mais próximo.',
+      'Mapa offline: baixe o satélite da fazenda no Wi-Fi e use no campo sem sinal.',
+    ],
+    en: ['Operator map: live position with heading, the farm KML, the field you are in and the distance to the nearest point.', 'Offline map: download the farm satellite imagery on Wi-Fi and use it in the field without signal.'],
+  },
+  {
+    v: 'v19',
+    pt: ['A nuvem de arquivos aceita qualquer tipo de arquivo (fotos, PDF, planilhas…), até 25 MB.'],
+    en: ['The file cloud accepts any file type (photos, PDF, spreadsheets…), up to 25 MB.'],
+  },
+];
+
+const SEEN_KEY = 'ps-seen-version';
+const num = (v) => Number(String(v || '').replace(/\D/g, '')) || 0;
+
+/**
+ * Entradas que esta pessoa ainda não viu (mais nova primeiro, no máximo 3).
+ * Quem nunca viu nenhuma (primeiro uso) vê só a da versão atual.
+ */
+export function unseenNotes(seen, current = APP_VERSION, log = CHANGELOG) {
+  if (num(seen) >= num(current)) return [];
+  const from = seen ? num(seen) : num(current) - 1;
+  return log.filter((e) => num(e.v) > from && num(e.v) <= num(current)).sort((a, b) => num(b.v) - num(a.v)).slice(0, 3);
+}
+
+function readSeen() {
+  try {
+    return localStorage.getItem(SEEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function markSeen() {
+  try {
+    localStorage.setItem(SEEN_KEY, APP_VERSION);
+  } catch { /* sem armazenamento: aparece de novo, sem problema */ }
+}
+
+/** Mostra a janela de novidades se houver algo que a pessoa não viu. */
+export function showWhatsNew() {
+  const notes = unseenNotes(readSeen());
+  if (!notes.length) {
+    markSeen();
+    return false;
+  }
+  const lang = getLang() === 'pt' ? 'pt' : 'en';
+  let dlg = document.getElementById('whats-new');
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.id = 'whats-new';
+    dlg.className = 'whats-new';
+    document.body.appendChild(dlg);
+  }
+  dlg.innerHTML = `
+    <div class="wn-head">
+      <span class="wn-badge">${escapeHtml(APP_VERSION)}</span>
+      <h2>${escapeHtml(t('wn.title'))}</h2>
+    </div>
+    ${notes
+      .map(
+        (e) => `<section class="wn-ver">
+      ${notes.length > 1 ? `<h3>${escapeHtml(e.v)}</h3>` : ''}
+      <ul>${(e[lang] || e.pt).map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
+    </section>`,
+      )
+      .join('')}
+    <button id="wn-ok" class="btn-primary" type="button">${escapeHtml(t('wn.ok'))}</button>`;
+  dlg.querySelector('#wn-ok').addEventListener('click', () => {
+    markSeen();
+    dlg.close();
+  });
+  dlg.addEventListener('close', markSeen, { once: true });
+  dlg.showModal();
+  return true;
+}

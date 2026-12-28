@@ -107,6 +107,7 @@
   <dialog id="farm-dialog">
     <div class="dialog-head"><h2 data-i18n="farm.title">Fazendas</h2><button id="farm-x" class="icon-btn" type="button" aria-label="Fechar"><svg class="i"><use href="icons/sprite.svg#x"/></svg></button></div>
     <p class="muted" data-i18n="farm.lead"></p>
+    <label id="farm-team-row" class="farm-team-row" hidden><span data-i18n="farm.teamFor">Equipe que vai ver esta fazenda</span><select id="farm-team"></select></label>
     <input id="farm-file" class="file-hidden" type="file" accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz">
     <button id="farm-import" class="btn-primary" type="button" style="width:100%"><svg class="i"><use href="icons/sprite.svg#upload"/></svg><span data-i18n="farm.import">Importar KML / KMZ</span></button>
     <p id="farm-err" class="error" role="alert"></p>

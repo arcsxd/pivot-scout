@@ -1550,3 +1550,19 @@ body.app-capture { overscroll-behavior-y: none; }
 #mini-where { font-size: 1.12rem; font-weight: 800; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #mini-sub { font-size: 0.8rem; opacity: 0.9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #mini-sub:empty { display: none; }
+
+.farm-team-row, .farm-owner { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 10px; font-size: 0.85rem; font-weight: 650; color: var(--ink-2); }
+.farm-owner { margin: 6px 0; }
+.farm-owner select { padding: 6px 10px; font-size: 0.88rem; }
+.farm-owner-text { margin: 4px 0; }
+
+/* Novidades da versão */
+.whats-new { width: min(460px, calc(100vw - 32px)); border: 1px solid var(--gold-line); border-radius: var(--r-lg); padding: 22px 22px 18px; background: var(--sheet-bg, var(--surface)); color: var(--ink); box-shadow: var(--shadow-3); }
+.whats-new::backdrop { background: rgb(0 0 0 / 0.55); backdrop-filter: blur(3px); }
+.whats-new[open] { animation: picker-in 320ms var(--ease-out); }
+.wn-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.wn-head h2 { margin: 0; font-size: 1.15rem; }
+.wn-badge { padding: 3px 9px; border-radius: 999px; background: var(--gold); color: #0b0c0a; font-weight: 800; font-size: 0.8rem; }
+.wn-ver h3 { margin: 12px 0 4px; font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); }
+.wn-ver ul { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 6px; line-height: 1.4; }
+.whats-new .btn-primary { width: 100%; margin-top: 16px; }

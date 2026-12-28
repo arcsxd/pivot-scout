@@ -186,7 +186,10 @@ async function pages(route) {
   return route.fulfill({ status: 200, contentType: 'application/json', body: text });
 }
 
-async function wire(ctx) {
+async function wire(ctx, { whatsNew = false } = {}) {
+  // Novidades da versão: marcadas como vistas (a janela abriria em toda página nova);
+  // o teste delas usa um contexto com whatsNew: true.
+  if (!whatsNew) await ctx.addInitScript((v) => localStorage.setItem('ps-seen-version', v), (await import('../js/config.js')).APP_VERSION);
   await ctx.route('https://api.github.com/**', github);
   await ctx.route(/\/pivot-scout\/(teams|admin)\.json/, pages);
   await ctx.route(/arcgisonline\.com/, (r) =>
@@ -826,6 +829,83 @@ try {
   assert.equal(await linkPage.inputValue('#code'), code);
   await fresh.close();
   log('celular: link do WhatsApp abre o app com o código já preenchido');
+
+  // ---------- Fazenda por equipe ----------
+  await admin2.click('.tab[data-tab=equipes]');
+  await admin2.fill('#team-label', 'Equipe Norte');
+  await admin2.click('#new-team button');
+  await admin2.waitForSelector('#new-code:not([hidden])', { timeout: 20000 });
+  const codeNorte = (await admin2.textContent('#new-code-value')).trim();
+  const norteId = JSON.parse(textOf('arcsxd/pivot-scout', 'teams.json')).teams.find((tm) => tm.label === 'Equipe Norte').id;
+  // Admin no painel: precisa escolher a equipe antes de importar
+  await panel2.reload();
+  await panel2.waitForSelector('#app:not([hidden])');
+  await panel2.click('#farms-btn');
+  await panel2.waitForFunction(() => [...document.querySelectorAll('#farm-team option')].some((o) => o.textContent === 'Equipe Norte'), null, { timeout: 15000 });
+  await panel2.setInputFiles('#farm-file', join(ROOT, 'tests/fixtures/fazenda.kmz'));
+  await panel2.waitForFunction(() => document.querySelector('#farm-err').textContent.includes('Escolha a equipe'));
+  await panel2.selectOption('#farm-team', norteId);
+  panel2.once('dialog', (d) => d.accept('Fazenda Norte'));
+  await panel2.setInputFiles('#farm-file', join(ROOT, 'tests/fixtures/fazenda.kmz'));
+  await panel2.waitForFunction(() => document.querySelector('#farms-count').textContent === '2', null, { timeout: 20000 });
+  const norteRec = [...repos['arcsxd/pivot-scout-data'].files.keys()].filter((k) => k.startsWith('farms/')).map((k) => JSON.parse(textOf('arcsxd/pivot-scout-data', k))).find((f) => f.name === 'Fazenda Norte');
+  assert.equal(norteRec.team_id, norteId);
+  assert.equal(norteRec.team_label, 'Equipe Norte');
+  assert.match(await panel2.locator('#farm-list li', { hasText: 'Fazenda Santa Rita' }).locator('select[data-act=team] option:checked').textContent(), /Equipe Pelican/);
+  await panel2.screenshot({ path: join(SHOTS, '21-painel-fazenda-equipe.png') });
+  // Painel da Equipe Pelican não vê a fazenda da Norte
+  await panel.click('#refresh');
+  await panel.waitForTimeout(1500);
+  assert.equal(await panel.textContent('#farms-count'), '1');
+  // Celular da Pelican: só um "Talhão 1" no mapa (as duas fazendas têm o mesmo desenho)
+  const talhoesNoMapa = async () => {
+    await cap.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await cap.waitForTimeout(1500);
+    await cap.click('#mini-open');
+    await cap.waitForSelector('#op-map[open]');
+    await cap.waitForTimeout(300);
+    const n = await cap.locator('#op-map .farm-label', { hasText: 'Talhão 1' }).count();
+    await cap.click('#op-close');
+    return n;
+  };
+  assert.equal(await talhoesNoMapa(), 1, 'celular da Pelican não vê a fazenda da Norte');
+  // Admin marca a fazenda da Norte para todas as equipes: aparece para a Pelican também
+  await panel2.locator('#farm-list li', { hasText: 'Fazenda Norte' }).locator('select[data-act=team]').selectOption('*');
+  await panel2.waitForFunction(() => document.querySelector('#toast').textContent.includes('Todas as equipes'), null, { timeout: 15000 });
+  assert.equal(JSON.parse(textOf('arcsxd/pivot-scout-data', [...repos['arcsxd/pivot-scout-data'].files.keys()].find((k) => k.startsWith('farms/') && textOf('arcsxd/pivot-scout-data', k).includes('Fazenda Norte')))).team_id, null);
+  assert.equal(await talhoesNoMapa(), 2, 'fazenda para todas as equipes aparece para a Pelican');
+  await panel.click('#refresh');
+  await panel.waitForFunction(() => document.querySelector('#farms-count').textContent === '2', null, { timeout: 15000 });
+  await panel2.click('#farm-close');
+  log('fazenda por equipe: admin escolhe a equipe; cada equipe vê só as suas (e as de todas)', codeNorte);
+
+  // ---------- Novidades da versão (uma vez por atualização) ----------
+  const wnCtx = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block', permissions: ['geolocation'], geolocation: { latitude: -15.78, longitude: -47.93, accuracy: 5 } });
+  await wire(wnCtx, { whatsNew: true });
+  const wn = await wnCtx.newPage();
+  await wn.goto(BASE + 'index.html');
+  await wn.evaluate(() => localStorage.setItem('ps-seen-version', 'v20')); // estava na v20
+  await wn.reload();
+  await wn.fill('#code', codeNorte);
+  await wn.fill('#operator', 'Ana');
+  await wn.click('#login-form button');
+  await wn.waitForSelector('#whats-new[open]');
+  assert.match(await wn.textContent('#whats-new'), new RegExp(`${APP_VERSION}[\\s\\S]*Cada equipe agora vê só as fazendas dela[\\s\\S]*v21[\\s\\S]*Miniatura do mapa`));
+  assert.doesNotMatch(await wn.textContent('#whats-new'), /v20/, 'não repete o que já viu');
+  await wn.screenshot({ path: join(SHOTS, '22-celular-novidades.png') });
+  await wn.click('#wn-ok');
+  assert.equal(await wn.evaluate(() => localStorage.getItem('ps-seen-version')), APP_VERSION);
+  await wn.reload();
+  await wn.waitForSelector('#app:not([hidden])');
+  await wn.waitForTimeout(800);
+  assert.equal(await wn.locator('#whats-new[open]').count(), 0, 'não aparece de novo');
+  // Equipe Norte: vê a fazenda que agora é de todas, mas não a da Pelican
+  await wn.click('#mini-open');
+  await wn.waitForSelector('#op-map[open]');
+  await wn.waitForFunction(() => document.querySelectorAll('#op-map .farm-label').length > 0, null, { timeout: 15000 });
+  assert.equal(await wn.locator('#op-map .farm-label', { hasText: 'Talhão 1' }).count(), 1, 'Norte não vê a fazenda da Pelican');
+  await wnCtx.close();
+  log('novidades da versão aparecem uma vez depois de atualizar, só com o que a pessoa não viu');
 
   // Atividade
   await admin2.click('.tab[data-tab=atividade]');

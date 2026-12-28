@@ -4,7 +4,9 @@ import { $, bindThemeToggle, copyText, download, escapeHtml, formatDate, registe
 import { chime, disableNotify, enableNotify, notifyEnabled, notifyPermission, setSound, showNotification, soundEnabled } from './notify.js';
 import { accuracyLevel, formatAccuracy, pointAccClass, pointAccText } from './geo.js';
 import { formatLatLng, toGeoJSON, toKML } from './export.js';
-import { loginWithCode, loginAdmin, dataRepo } from './auth.js';
+import { loginWithCode, loginAdmin, dataRepo, loadPublicJSON } from './auth.js';
+import { farmTeamId, farmVisibleTo } from './farms.js';
+import { showWhatsNew } from './changelog.js';
 import { readFarmFile, farmLabel } from './kml.js';
 import { msg, whoOf } from './activity.js';
 import { fetchSettings, getSettings, isKicked } from './settings.js';
@@ -19,7 +21,8 @@ const SESSION_KEY = 'ps-panel-session';
 let session = null;
 let gh = null;
 let points = []; // {...registro, _sha}
-let farms = []; // {id, name, geojson, _sha}
+let farms = []; // {id, name, geojson, team_id, team_label, _sha} — só as que esta sessão vê
+let teamsList = []; // [{id, label}] para o admin escolher a equipe da fazenda
 let farmLayer;
 let selected = new Set();
 let activeId = null;
@@ -89,10 +92,39 @@ function showApp() {
   $('#who').hidden = false;
   $('#who').textContent = session.team_label;
   $('#admin-link').hidden = session.role !== 'admin';
+  $('#farm-team-row').hidden = session.role !== 'admin';
+  if (session.role === 'admin') loadTeamsList();
   initMap();
   applyAdminSettings().then(() => session && load()).then(schedule);
   panelHeartbeat();
   setInterval(panelHeartbeat, 120000);
+  showWhatsNew(); // uma vez depois de cada atualização
+}
+
+/** Equipes (id e nome) do teams.json público, para o admin escolher a dona da fazenda. */
+async function loadTeamsList() {
+  try {
+    const data = await loadPublicJSON('teams.json');
+    teamsList = (data?.teams || []).map(({ id, label }) => ({ id, label }));
+  } catch {
+    teamsList = [];
+  }
+  const sel = $('#farm-team');
+  const keep = sel.value;
+  sel.innerHTML =
+    `<option value="">${escapeHtml(t('farm.pickTeam'))}</option><option value="*">${escapeHtml(t('farm.allTeams'))}</option>` +
+    teamsList.map((tm) => `<option value="${escapeHtml(tm.id)}">${escapeHtml(tm.label)}</option>`).join('');
+  sel.value = keep;
+  renderFarms();
+}
+
+const teamName = (id) => (id == null ? t('farm.allTeams') : teamsList.find((tm) => tm.id === id)?.label || id);
+
+/** Texto de quem vê a fazenda, para a lista. */
+function farmOwnerText(f) {
+  const id = farmTeamId(f, teamsList);
+  if (id === undefined) return f.team_label || t('farm.allTeams');
+  return teamName(id);
 }
 
 // Presença: o admin vê os painéis abertos.
@@ -258,7 +290,7 @@ async function load({ silent = false } = {}) {
         const f = await gh.getFile(e.path);
         return f ? { ...JSON.parse(f.text), _sha: e.sha } : null;
       })
-    ).filter(Boolean);
+    ).filter((f) => f && farmVisibleTo(f, session)); // cada equipe só vê as suas
     renderFarms();
     const loaded = await mapLimit(entries, 6, async (e) => {
       let data = cacheGet(e.sha);
@@ -830,6 +862,14 @@ function farmOf(p) {
   return farmCache.get(key);
 }
 
+function farmTeamOptions(f) {
+  const cur = farmTeamId(f, teamsList);
+  const opts = [{ v: '*', label: t('farm.allTeams') }, ...teamsList.map((tm) => ({ v: tm.id, label: tm.label }))];
+  if (cur === undefined) opts.push({ v: '?', label: f.team_label || '?' }); // equipe que não existe mais
+  const sel = cur === undefined ? '?' : cur ?? '*';
+  return opts.map((o) => `<option value="${escapeHtml(o.v)}"${o.v === sel ? ' selected' : ''}>${escapeHtml(o.label)}</option>`).join('');
+}
+
 function renderFarms() {
   farmCache.clear();
   $('#farms-count').textContent = farms.length;
@@ -853,6 +893,11 @@ function renderFarms() {
           (f) => `<li data-id="${escapeHtml(f.id)}">
         <div class="title"><span>${escapeHtml(f.name)}</span><span class="badge info">${f.geojson.features.length} ${escapeHtml(t('farm.areas'))}</span></div>
         <div class="meta">${escapeHtml(f.file || '')} · ${escapeHtml(formatDate(f.imported_at))}</div>
+        ${
+          session?.role === 'admin'
+            ? `<label class="farm-owner"><span>${escapeHtml(t('farm.team'))}</span><select data-act="team">${farmTeamOptions(f)}</select></label>`
+            : `<div class="meta farm-owner-text">${escapeHtml(t('farm.team'))}: ${escapeHtml(farmOwnerText(f))}</div>`
+        }
         <div class="row">
           <button class="btn small" data-act="zoom" type="button">${escapeHtml(t('farm.zoom'))}</button>
           <button class="btn-danger small" data-act="remove" type="button">${escapeHtml(t('farm.remove'))}</button>
@@ -877,6 +922,17 @@ $('#farm-file').addEventListener('change', async (e) => {
   const err = $('#farm-err');
   const btn = $('#farm-import');
   err.textContent = '';
+  // Equipe dona: a da sessão; o admin escolhe (ou "todas as equipes").
+  let owner = { team_id: session.team_id, team_label: session.team_label };
+  if (session.role === 'admin') {
+    const v = $('#farm-team').value;
+    if (!v) {
+      err.textContent = t('farm.pickTeamErr');
+      $('#farm-team').focus();
+      return;
+    }
+    owner = v === '*' ? { team_id: null, team_label: '' } : { team_id: v, team_label: teamName(v) };
+  }
   try {
     const { name: docName, geojson } = await readFarmFile(file);
     const suggested = docName || file.name.replace(/\.(kml|kmz)$/i, '');
@@ -885,7 +941,7 @@ $('#farm-file').addEventListener('change', async (e) => {
     btn.disabled = true;
     btn.lastElementChild.textContent = t('farm.saving');
     const id = `${stamp()}-${crypto.getRandomValues(new Uint32Array(1))[0].toString(36)}`;
-    const rec = { id, name, file: file.name, imported_at: new Date().toISOString(), team_label: session.team_label, geojson };
+    const rec = { id, name, file: file.name, imported_at: new Date().toISOString(), ...owner, imported_by: whoOf(session), geojson };
     const sha = await gh.putJSON(`farms/${id}.json`, rec, msg('farm_add', name, whoOf(session), id));
     farms.push({ ...rec, _sha: sha });
     renderFarms();
@@ -898,6 +954,27 @@ $('#farm-file').addEventListener('change', async (e) => {
   } finally {
     btn.disabled = false;
     btn.lastElementChild.textContent = t('farm.import');
+  }
+});
+
+// Admin troca a equipe dona da fazenda.
+$('#farm-list').addEventListener('change', async (e) => {
+  const sel = e.target.closest('select[data-act=team]');
+  if (!sel || sel.value === '?') return;
+  const farm = farms.find((f) => f.id === sel.closest('li').dataset.id);
+  if (!farm) return;
+  const owner = sel.value === '*' ? { team_id: null, team_label: '' } : { team_id: sel.value, team_label: teamName(sel.value) };
+  sel.disabled = true;
+  try {
+    const { _sha, ...rec } = farm;
+    const next = { ...rec, ...owner };
+    const sha = await gh.putJSON(`farms/${farm.id}.json`, next, msg('farm_team', `${farm.name} → ${teamName(owner.team_id)}`, whoOf(session), farm.id), _sha);
+    Object.assign(farm, next, { _sha: sha });
+    toast(t('farm.teamSaved', { team: teamName(owner.team_id) }));
+  } catch (e2) {
+    handleError(e2);
+  } finally {
+    renderFarms();
   }
 });
 
